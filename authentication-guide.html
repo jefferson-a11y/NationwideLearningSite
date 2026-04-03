@@ -1,0 +1,1361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>How Authentication Works - Nationwide Learning Site</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ── Page-scoped overrides ── */
+        :root {
+            --g-sidebar: #1a1f36;
+            --g-sidebar-text: #a8b2c1;
+            --g-sidebar-active: #7eb8f7;
+            --g-bg: #faf9f7;
+            --g-surface: #ffffff;
+            --g-text: #2c2c2c;
+            --g-muted: #6b7280;
+            --g-accent: #3b6fcd;
+            --g-accent-light: #eaf1fc;
+            --g-teal: #2d7d7b;
+            --g-teal-light: #e6f5f4;
+            --g-border: #e5e2dd;
+            --g-code-bg: #0f1219;
+            --g-section-num: #3b6fcd;
+        }
+
+        body.guide-page {
+            font-family: 'Outfit', sans-serif;
+            background: var(--g-bg);
+            color: var(--g-text);
+            margin: 0;
+            padding: 0;
+            line-height: 1.7;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body.guide-page header {
+            background: linear-gradient(135deg, #1a1f36 0%, #2a2f46 100%);
+            color: #fff;
+            padding: 2.5rem 2rem 2rem;
+            text-align: left;
+            border-bottom: 3px solid var(--g-accent);
+        }
+
+        body.guide-page header .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        body.guide-page header h1 {
+            font-family: 'Fraunces', serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #fff;
+            border: none;
+            margin: 0 0 0.5rem;
+            padding: 0;
+            letter-spacing: -0.02em;
+        }
+
+        body.guide-page header .subtitle {
+            color: var(--g-sidebar-text);
+            font-size: 1.05rem;
+            font-weight: 300;
+            margin: 0 0 1rem;
+        }
+
+        body.guide-page header .breadcrumb {
+            font-size: 0.85rem;
+            color: var(--g-sidebar-text);
+        }
+
+        body.guide-page header .breadcrumb a {
+            color: var(--g-sidebar-active);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        body.guide-page header .breadcrumb a:hover {
+            border-bottom-color: var(--g-sidebar-active);
+        }
+
+        /* ── Layout: sidebar + content ── */
+        .guide-layout {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            max-width: 1400px;
+            margin: 0 auto;
+            min-height: calc(100vh - 120px);
+        }
+
+        /* ── Sidebar ── */
+        .guide-sidebar {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            background: var(--g-sidebar);
+            padding: 1.5rem 0;
+            border-right: 1px solid #2a2f46;
+            scrollbar-width: thin;
+            scrollbar-color: #3a3f56 transparent;
+        }
+
+        .guide-sidebar::-webkit-scrollbar { width: 4px; }
+        .guide-sidebar::-webkit-scrollbar-thumb { background: #3a3f56; border-radius: 4px; }
+
+        .guide-sidebar .toc-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: #6b7280;
+            padding: 0 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .guide-sidebar a {
+            display: block;
+            padding: 0.45rem 1.25rem;
+            color: var(--g-sidebar-text);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 400;
+            line-height: 1.4;
+            border-left: 3px solid transparent;
+            transition: all 0.15s ease;
+        }
+
+        .guide-sidebar a:hover {
+            color: #fff;
+            background: rgba(255,255,255,0.04);
+            text-decoration: none;
+        }
+
+        .guide-sidebar a.active {
+            color: var(--g-sidebar-active);
+            border-left-color: var(--g-sidebar-active);
+            background: rgba(126, 184, 247, 0.06);
+            font-weight: 500;
+        }
+
+        .guide-sidebar a .toc-num {
+            color: #6b7280;
+            font-weight: 500;
+            margin-right: 0.4em;
+            font-size: 0.78rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ── Main content ── */
+        .guide-content {
+            padding: 2.5rem 3rem 6rem;
+            max-width: 850px;
+            background: var(--g-surface);
+            box-shadow: none;
+        }
+
+        body.guide-page main {
+            background: none;
+            box-shadow: none;
+            padding: 0;
+            max-width: none;
+        }
+
+        /* ── Section styling ── */
+        .guide-content section {
+            margin-bottom: 3.5rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid var(--g-border);
+        }
+
+        .guide-content section:last-child {
+            border-bottom: none;
+        }
+
+        body.guide-page .guide-content h2 {
+            font-family: 'Fraunces', serif;
+            font-size: 1.7rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 0;
+            padding-top: 1.5rem;
+            padding-bottom: 0.3rem;
+            border-bottom: none;
+            letter-spacing: -0.01em;
+        }
+
+        body.guide-page .guide-content h2 .section-num {
+            color: var(--g-section-num);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85em;
+            font-weight: 500;
+            margin-right: 0.3em;
+        }
+
+        body.guide-page .guide-content h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px dashed var(--g-border);
+        }
+
+        body.guide-page .guide-content h4 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.02rem;
+            font-weight: 600;
+            color: var(--g-muted);
+            margin-top: 1.75rem;
+            margin-bottom: 0.5rem;
+        }
+
+        body.guide-page .guide-content p {
+            font-size: 0.95rem;
+            line-height: 1.75;
+            color: #3d3d3d;
+        }
+
+        /* ── TL;DR cards ── */
+        .tldr {
+            background: var(--g-accent-light);
+            border: 1px solid #b8d4f0;
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin: 1rem 0 1.5rem;
+        }
+
+        .tldr-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--g-accent);
+            margin-bottom: 0.35rem;
+        }
+
+        .tldr p {
+            font-size: 0.9rem !important;
+            color: #2a4a6b !important;
+            margin: 0 !important;
+            line-height: 1.6 !important;
+        }
+
+        /* ── Callout boxes ── */
+        body.guide-page .callout {
+            border-radius: 8px;
+            padding: 0.9rem 1.15rem;
+            margin: 1.25rem 0;
+            font-size: 0.9rem;
+            border-left-width: 4px;
+        }
+
+        body.guide-page .callout p { margin: 0 !important; font-size: 0.9rem !important; }
+
+        body.guide-page .callout-info {
+            border-left-color: var(--g-teal);
+            background: var(--g-teal-light);
+        }
+
+        body.guide-page .callout-info p { color: #1a5a58 !important; }
+
+        body.guide-page .callout-warning {
+            border-left-color: #e6a817;
+            background: #fef9e7;
+        }
+
+        body.guide-page .callout-warning p { color: #7a5c00 !important; }
+
+        body.guide-page .callout-success {
+            border-left-color: #2d8a4e;
+            background: #e9f7ef;
+        }
+
+        body.guide-page .callout-success p { color: #1a5c33 !important; }
+
+        body.guide-page .callout-error {
+            border-left-color: #c0392b;
+            background: #fbe9ea;
+        }
+
+        body.guide-page .callout-error p { color: #7a1f1f !important; }
+
+        .callout-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.3rem;
+            opacity: 0.7;
+        }
+
+        /* ── Code blocks ── */
+        body.guide-page pre {
+            background: var(--g-code-bg);
+            color: #c9d1d9;
+            border: 1px solid #21262d;
+            border-radius: 8px;
+            padding: 1.1rem 1.25rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            line-height: 1.55;
+            overflow-x: auto;
+        }
+
+        body.guide-page code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.84em;
+            background: #edf1f7;
+            color: #2d5a9e;
+            padding: 0.15em 0.4em;
+            border-radius: 4px;
+        }
+
+        body.guide-page pre code {
+            background: none;
+            color: inherit;
+            padding: 0;
+        }
+
+        /* ── Tables ── */
+        body.guide-page table {
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            overflow: hidden;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.87rem;
+        }
+
+        body.guide-page th {
+            background: #f5f3ef;
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--g-muted);
+            border-bottom: 2px solid var(--g-border);
+        }
+
+        body.guide-page th, body.guide-page td {
+            padding: 0.65rem 0.9rem;
+            border: none;
+            border-bottom: 1px solid #f0ede8;
+        }
+
+        body.guide-page tr:last-child td { border-bottom: none; }
+
+        body.guide-page tr:hover td {
+            background: #faf9f7;
+        }
+
+        /* ── Intro badges ── */
+        .intro-badges {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+
+        .intro-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            font-weight: 500;
+            padding: 0.25em 0.7em;
+            border-radius: 99px;
+            background: #f0ede8;
+            color: var(--g-muted);
+        }
+
+        /* ── Back to top ── */
+        .back-to-top {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--g-sidebar);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+
+        .back-to-top.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .back-to-top:hover {
+            background: var(--g-accent);
+        }
+
+        .back-to-top svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* ── Footer ── */
+        body.guide-page footer {
+            position: static;
+            background: var(--g-sidebar);
+            text-align: center;
+            padding: 1.5rem;
+            font-size: 0.82rem;
+            color: var(--g-sidebar-text);
+        }
+
+        /* ── Blockquote overrides ── */
+        body.guide-page blockquote {
+            border-left: 3px solid var(--g-accent);
+            background: var(--g-accent-light);
+            padding: 0.8rem 1rem;
+            border-radius: 0 6px 6px 0;
+            margin: 1rem 0;
+            font-style: normal;
+            color: #2a4a6b;
+            font-size: 0.88rem;
+        }
+
+        body.guide-page blockquote p { color: #2a4a6b !important; font-size: 0.88rem !important; }
+
+        /* ── Responsive ── */
+        @media (max-width: 900px) {
+            .guide-layout {
+                grid-template-columns: 1fr;
+            }
+            .guide-sidebar {
+                display: none;
+            }
+            .guide-content {
+                padding: 1.5rem;
+            }
+            body.guide-page header h1 {
+                font-size: 1.6rem;
+            }
+        }
+
+        /* ── Section link anchor offset ── */
+        .guide-content section[id] {
+            scroll-margin-top: 1rem;
+        }
+
+        /* ── Lists ── */
+        body.guide-page .guide-content ul,
+        body.guide-page .guide-content ol {
+            font-size: 0.92rem;
+            color: #3d3d3d;
+        }
+
+        body.guide-page .guide-content li {
+            margin-bottom: 0.4rem;
+            line-height: 1.65;
+        }
+
+        /* ── Troubleshooting cards ── */
+        .troubleshoot-card {
+            background: #faf9f7;
+            border: 1px solid var(--g-border);
+            border-radius: 10px;
+            padding: 1.25rem 1.5rem;
+            margin: 1.25rem 0;
+        }
+
+        .troubleshoot-card h4 {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem !important;
+            font-weight: 600;
+            color: #c0392b !important;
+            margin-top: 0 !important;
+            margin-bottom: 0.75rem;
+        }
+
+        .troubleshoot-card .ts-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--g-muted);
+            margin-bottom: 0.2rem;
+        }
+
+        .troubleshoot-card p {
+            font-size: 0.88rem !important;
+            margin-bottom: 0.5rem !important;
+        }
+
+        .troubleshoot-card .ts-fix {
+            background: #e9f7ef;
+            border-radius: 6px;
+            padding: 0.6rem 0.9rem;
+            margin-top: 0.5rem;
+            font-size: 0.85rem;
+            color: #1a5c33;
+        }
+
+        .troubleshoot-card .ts-fix strong {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+    </style>
+</head>
+<body class="guide-page">
+
+    <header>
+        <div class="header-inner">
+            <p class="breadcrumb"><a href="index.html">Home</a> / Authentication Guide</p>
+            <h1>How Authentication Works in NationwideLegal</h1>
+            <p class="subtitle">The entire authentication system explained. No code, no file references &mdash; just how things work and why.</p>
+            <div class="intro-badges">
+                <span class="intro-badge">Cookies</span>
+                <span class="intro-badge">OAuth</span>
+                <span class="intro-badge">Clio</span>
+                <span class="intro-badge">TriStar</span>
+                <span class="intro-badge">CSRF</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="guide-layout">
+
+            <!-- ── Sticky Sidebar TOC ── -->
+            <aside class="guide-sidebar">
+                <div class="toc-label">On This Page</div>
+                <a href="#1-the-big-picture"><span class="toc-num">01</span> The Big Picture</a>
+                <a href="#2-what-is-a-cookie"><span class="toc-num">02</span> What Is a Cookie?</a>
+                <a href="#3-clio-login"><span class="toc-num">03</span> Clio Login Flow</a>
+                <a href="#4-nwl-auth-cookie"><span class="toc-num">04</span> The NWL Auth Cookie</a>
+                <a href="#5-clio-oauth-tokens"><span class="toc-num">05</span> Clio OAuth Tokens</a>
+                <a href="#6-tristar-sessions"><span class="toc-num">06</span> TriStar Sessions</a>
+                <a href="#7-csrf-token"><span class="toc-num">07</span> The CSRF Token</a>
+                <a href="#8-how-everything-connects"><span class="toc-num">08</span> How Everything Connects</a>
+                <a href="#9-troubleshooting"><span class="toc-num">09</span> Troubleshooting</a>
+            </aside>
+
+            <!-- ── Main Content ── -->
+            <div class="guide-content">
+
+                <!-- ═══ 1. The Big Picture ═══ -->
+                <section id="1-the-big-picture">
+                    <h2><span class="section-num">01</span> The Big Picture</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Our app talks to two external systems (Clio and TriStar), each with its own authentication. There are three layers: the NWL auth cookie (user identity), Clio OAuth tokens (API access), and TriStar session tokens (order submission).</p>
+                    </div>
+
+<pre><code>                    +------------------+
+                    |     BROWSER      |
+                    |  (the user)      |
+                    +--------+---------+
+                             |
+                      nwl_auth cookie
+                     (proves who you are)
+                             |
+                    +--------v---------+
+                    |   NWL BACKEND    |
+                    |   (our API)      |
+                    +---+-----------+--+
+                        |           |
+           Clio OAuth   |           |  TriStar Session
+           Token        |           |  Token
+                        |           |
+                +-------v--+    +---v----------+
+                |   CLIO   |    |   TRISTAR    |
+                | (docs,   |    | (orders,     |
+                |  matters)|    |  serving)    |
+                +----------+    +--------------+</code></pre>
+
+                    <p>There are <strong>three layers of authentication</strong>:</p>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Layer</th>
+                                <th>What it does</th>
+                                <th>Who needs it</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>NWL Auth Cookie</strong></td>
+                                <td>Proves the user's identity to OUR app</td>
+                                <td>The browser, on every request</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Clio OAuth Token</strong></td>
+                                <td>Lets our backend read/write data in Clio</td>
+                                <td>Our backend, when it needs Clio data</td>
+                            </tr>
+                            <tr>
+                                <td><strong>TriStar Session Token</strong></td>
+                                <td>Lets our backend submit orders to TriStar</td>
+                                <td>Our backend, when it needs TriStar</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- ═══ 2. What Is a Cookie? ═══ -->
+                <section id="2-what-is-a-cookie">
+                    <h2><span class="section-num">02</span> What Is a Cookie?</h2>
+
+                    <p>A cookie is a small piece of data that the server gives to the browser. Once the browser has it, it <strong>automatically sends it back</strong> on every request to that server.</p>
+
+                    <h3>The Wristband Analogy</h3>
+
+                    <p>Think of a concert venue:</p>
+
+                    <ol>
+                        <li>You arrive at the gate and show your ticket (you log in).</li>
+                        <li>They give you a <strong>wristband</strong> (the server sends a cookie).</li>
+                        <li>You walk around the venue freely &mdash; every security guard sees the wristband and lets you through (every request includes the cookie automatically).</li>
+                        <li>You don't have to show your ticket again until the wristband expires.</li>
+                    </ol>
+
+                    <h3>Key Things About Cookies</h3>
+
+                    <ul>
+                        <li><strong>The browser sends them automatically.</strong> You don't have to do anything. Once the cookie is set, the browser attaches it to every request.</li>
+                        <li><strong>They have an expiration.</strong> After a certain time, the browser throws them away.</li>
+                        <li><strong>They can be encrypted.</strong> The value can be unreadable to humans &mdash; only the server can decode it.</li>
+                        <li><strong>They are domain-specific.</strong> A cookie set by <code>localhost:5115</code> will NOT be sent to <code>google.com</code>.</li>
+                    </ul>
+                </section>
+
+                <!-- ═══ 3. How the User Gets Authenticated (Clio Login) ═══ -->
+                <section id="3-clio-login">
+                    <h2><span class="section-num">03</span> How the User Gets Authenticated (Clio Login)</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Our app has no login page. Users come from Clio with a one-time nonce. Our backend validates the nonce with Clio, then issues an encrypted cookie to the browser.</p>
+                    </div>
+
+                    <p>Our app does NOT have its own login page. Users always come from Clio. Here is the step-by-step flow:</p>
+
+                    <h3>Step 1: User Clicks the NWL Button in Clio</h3>
+
+                    <p>Clio redirects the user's browser to our app with three special parameters in the URL:</p>
+
+<pre><code>http://127.0.0.1:5115/orders?user_id=412930845&amp;custom_action_nonce=abc123&amp;custom_action_id=789</code></pre>
+
+                    <ul>
+                        <li><strong>user_id</strong> &mdash; Who they are in Clio</li>
+                        <li><strong>custom_action_nonce</strong> &mdash; A one-time password that proves they actually came from Clio (not a fake request)</li>
+                        <li><strong>custom_action_id</strong> &mdash; Which button they clicked in Clio</li>
+                    </ul>
+
+                    <h3>Step 2: Our Frontend Loads and Checks Auth Status</h3>
+
+                    <p>The React app loads and immediately asks the backend: "Am I authenticated?"</p>
+
+                    <p>The backend checks: "Is there a valid <code>nwl_auth</code> cookie in this request?" Since this is the first visit, the answer is <strong>no</strong>.</p>
+
+                    <h3>Step 3: Frontend Sends the Nonce to the Backend</h3>
+
+                    <p>The frontend sees it's not authenticated, but it has the nonce from the URL. So it calls the backend with those parameters.</p>
+
+                    <h3>Step 4: Backend Validates the Nonce with Clio</h3>
+
+                    <div class="callout callout-warning">
+                        <div class="callout-label">Important</div>
+                        <p>This is the critical step. Our backend takes the nonce and asks Clio: "Is this nonce real? Who does it belong to?" The nonce is like a <strong>one-time password</strong> &mdash; it can only be used once. If someone tries to reuse it, Clio will reject it.</p>
+                    </div>
+
+                    <p>Clio responds with the user's information: email, name, firm name, etc.</p>
+
+                    <h3>Step 5: Backend Creates the Cookie</h3>
+
+                    <p>Now that the backend knows who the user is, it:</p>
+
+                    <ol>
+                        <li>Creates or finds the user in our database</li>
+                        <li>Packages up their identity info (email, user ID, firm name, etc.)</li>
+                        <li><strong>Encrypts it</strong> into a cookie value</li>
+                        <li>Sends the cookie back to the browser in the response</li>
+                    </ol>
+
+                    <h3>Step 6: Browser Stores the Cookie</h3>
+
+                    <p>The browser receives the <code>Set-Cookie</code> header in the response and saves the cookie. From now on, <strong>every request</strong> to our server will include this cookie automatically.</p>
+
+                    <p>The nonce is no longer needed. The cookie replaces it.</p>
+
+                    <h3>The Full Flow as a Diagram</h3>
+
+<pre><code>CLIO                         BROWSER                        NWL BACKEND                    CLIO API
+====                         =======                        ===========                    ========
+
+1. User clicks NWL button
+   Clio creates a one-time
+   nonce for this user
+        |
+        v
+2. Redirect browser to:
+   nwl/orders?nonce=abc123
+   &amp;user_id=412930845
+   &amp;action_id=789
+        +------------------->
+                              3. React app loads
+                              4. "Am I authenticated?"
+                                 (no cookie yet)
+                                       |
+                                       v
+                              5. Send nonce to backend
+                                 GET /api/auth/current
+                                 ?nonce=abc123 ----------->
+                                                           6. "Hey Clio, is this
+                                                              nonce real?"  ------------>
+                                                                                          7. "Yes! Here's
+                                                                                             the user info"
+                                                                             <------------
+                                                           8. Create/find user in DB
+                                                           9. Package identity into cookie
+                                                           10. Send response + Set-Cookie
+                                 <-------------------------
+                             11. Browser saves the cookie
+                             12. User sees the app!
+
+                             -- ALL FUTURE REQUESTS --
+
+                             13. Every request now
+                                 includes the cookie
+                                 automatically ---------->
+                                                          14. Read cookie, decrypt it
+                                                              "Ah, this is John from
+                                                               Smith &amp; Associates"
+                                                              Process the request</code></pre>
+                </section>
+
+                <!-- ═══ 4. The NWL Auth Cookie ═══ -->
+                <section id="4-nwl-auth-cookie">
+                    <h2><span class="section-num">04</span> The NWL Auth Cookie</h2>
+
+                    <h3>What Is Inside It?</h3>
+
+                    <p>The cookie value is encrypted &mdash; you can't read it in the browser. But inside, it carries these pieces of information (called "claims"):</p>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Claim</th>
+                                <th>Example</th>
+                                <th>Purpose</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><code>user_id</code></td>
+                                <td><code>412930845</code></td>
+                                <td>The user's ID in Clio</td>
+                            </tr>
+                            <tr>
+                                <td><code>email</code></td>
+                                <td><code>john@lawfirm.com</code></td>
+                                <td>Their email</td>
+                            </tr>
+                            <tr>
+                                <td><code>name</code></td>
+                                <td><code>John Smith</code></td>
+                                <td>Display name</td>
+                            </tr>
+                            <tr>
+                                <td><code>firm_name</code></td>
+                                <td><code>Smith &amp; Associates</code></td>
+                                <td>Their law firm</td>
+                            </tr>
+                            <tr>
+                                <td><code>integration_source</code></td>
+                                <td><code>clio</code></td>
+                                <td>Confirms they came from Clio</td>
+                            </tr>
+                            <tr>
+                                <td><code>internal_user_id</code></td>
+                                <td><code>a1b2c3-...</code></td>
+                                <td>Their ID in OUR database</td>
+                            </tr>
+                            <tr>
+                                <td><code>clio_nonce</code></td>
+                                <td><code>abc123</code></td>
+                                <td>The original nonce (for audit)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h3>Where Is It Stored?</h3>
+
+                    <ul>
+                        <li><strong>In the browser</strong> &mdash; The browser keeps it in its cookie storage. You can see it in DevTools (F12) under Application &gt; Cookies.</li>
+                        <li><strong>NOT in our database</strong> &mdash; The cookie itself is not stored server-side. The server just reads and decrypts it on each request.</li>
+                    </ul>
+
+                    <h3>How Long Does It Last?</h3>
+
+                    <ul>
+                        <li><strong>24 hours</strong> of inactivity.</li>
+                        <li>It uses <strong>sliding expiration</strong>: every time you make a request, the 24-hour timer resets. So if you use the app continuously, it never expires. It only expires after 24 hours of doing nothing.</li>
+                    </ul>
+
+                    <h3>Dev vs Production</h3>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th></th>
+                                <th>Development</th>
+                                <th>Production</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Cookie name</strong></td>
+                                <td><code>nwl_auth</code></td>
+                                <td><code>__Host-nwl_auth</code></td>
+                            </tr>
+                            <tr>
+                                <td><strong>Works over HTTP?</strong></td>
+                                <td>Yes</td>
+                                <td>No (HTTPS only)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Extra security?</strong></td>
+                                <td>Basic</td>
+                                <td>Browser enforces strict rules via the <code>__Host-</code> prefix</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- ═══ 5. Clio OAuth Tokens ═══ -->
+                <section id="5-clio-oauth-tokens">
+                    <h2><span class="section-num">05</span> Clio OAuth Tokens (API Access)</h2>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Note</div>
+                        <p>This is a <strong>completely separate</strong> authentication from the cookie. Don't confuse them.</p>
+                    </div>
+
+                    <h3>Why Do We Need This?</h3>
+
+                    <p>The <code>nwl_auth</code> cookie proves who the user is to our app. But sometimes our backend needs to <strong>call Clio's API</strong> &mdash; to read matters, download documents, create folders, etc. For that, we need Clio's permission, which comes in the form of an <strong>OAuth access token</strong>.</p>
+
+                    <h3>The Analogy</h3>
+
+                    <p>Think of it like a law firm:</p>
+
+                    <ul>
+                        <li>The <strong>nwl_auth cookie</strong> is your employee badge &mdash; it gets you into the building (our app).</li>
+                        <li>The <strong>Clio OAuth token</strong> is a power of attorney &mdash; it lets you act on behalf of the firm in the Clio system (read their documents, see their cases).</li>
+                    </ul>
+
+                    <h3>When Does This Happen?</h3>
+
+                    <p>The OAuth flow happens <strong>once</strong>, usually during initial setup. An admin goes through a consent screen in Clio and says "Yes, I allow NWL to access my Clio data."</p>
+
+                    <p>After that, we get two tokens:</p>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Token</th>
+                                <th>What it does</th>
+                                <th>How long it lasts</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Access token</strong></td>
+                                <td>Used to call Clio API right now</td>
+                                <td>Short-lived (hours)</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Refresh token</strong></td>
+                                <td>Used to get a new access token when the old one expires</td>
+                                <td>Long-lived (months)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h3>Where Are They Stored?</h3>
+
+                    <p>In our database, in the <code>AuthTokens</code> table. The user never sees these tokens &mdash; they are used exclusively by our backend.</p>
+
+                    <h3>The Flow</h3>
+
+<pre><code>ADMIN                       NWL BACKEND                    CLIO
+=====                       ===========                    ====
+
+1. Admin visits /authorize
+        |
+        v
+2. Redirect to Clio ---------------------------------------->
+                                                             3. Clio shows:
+                                                                "Allow NWL to access
+                                                                 your data?"
+                                                                Admin clicks "Allow"
+                                                             4. Clio redirects back
+                                                                with a temporary code
+        <---------------------------------------------------------+
+        |
+        v
+5. Backend receives the code
+   Sends it to Clio: "Exchange
+   this code for tokens" ------------------------------------->
+                                                             6. Clio validates code
+                                                                Returns access_token
+                                                                + refresh_token
+        <------------------------------------------------------+
+        |
+        v
+7. Backend saves both tokens
+   in the database (encrypted)
+
+-- LATER, WHEN NEEDED --
+
+8. Backend needs to get a matter from Clio
+   Uses the access_token to call Clio API
+   If access_token expired, uses refresh_token to get a new one</code></pre>
+                </section>
+
+                <!-- ═══ 6. TriStar Sessions ═══ -->
+                <section id="6-tristar-sessions">
+                    <h2><span class="section-num">06</span> TriStar Sessions</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>TriStar is the external vendor for legal service orders. Our backend needs a session token from TriStar, managed through a three-tier lookup: memory cache, database, then fresh login.</p>
+                    </div>
+
+                    <p>TriStar is the external vendor that actually processes legal service orders (process serving, filing, etc.). To talk to their API, our backend needs a <strong>session token</strong> from TriStar.</p>
+
+                    <h3>How It Is Different from Everything Else</h3>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th></th>
+                                <th>NWL Cookie</th>
+                                <th>Clio OAuth Token</th>
+                                <th>TriStar Session</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>Who uses it</strong></td>
+                                <td>Browser to our backend</td>
+                                <td>Our backend to Clio</td>
+                                <td>Our backend to TriStar</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Stored where</strong></td>
+                                <td>Browser cookie</td>
+                                <td>Our database</td>
+                                <td>Memory + database</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Created when</strong></td>
+                                <td>User clicks NWL in Clio</td>
+                                <td>Admin authorizes once</td>
+                                <td>First time we need TriStar</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Per user?</strong></td>
+                                <td>Yes</td>
+                                <td>Per firm</td>
+                                <td>Yes (per user + operation)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h3>The Shopping Mall Analogy</h3>
+
+                    <ul>
+                        <li><strong>NWL Cookie</strong> = Your ID card to enter the shopping mall (our app).</li>
+                        <li><strong>TriStar Session</strong> = A guest pass for a specific store inside the mall. Even though you're inside the mall, each store has its own check-in.</li>
+                    </ul>
+
+                    <h3>When Does a TriStar Session Get Created?</h3>
+
+                    <p>When a user does something that requires TriStar &mdash; like submitting an order. Our backend needs to log into TriStar on behalf of the user.</p>
+
+                    <p>Each user has TriStar credentials (email + password) stored in our database (encrypted). When we need a session:</p>
+
+<pre><code>Do we have a valid session in memory?
+    |
+    YES --> Use it (instant)
+    NO
+    |
+    v
+Do we have a valid session in the database?
+    |
+    YES --> Load it, cache it in memory, use it
+    NO
+    |
+    v
+Log into TriStar with user credentials
+    |
+    v
+Save the new session to database AND memory
+Use the new token</code></pre>
+
+                    <h3>Two Types of TriStar Sessions</h3>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Type</th>
+                                <th>When it's used</th>
+                                <th>Whose credentials?</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>User session</strong></td>
+                                <td>Submitting orders, checking status, getting work orders</td>
+                                <td>The user's own TriStar credentials</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Admin session</strong></td>
+                                <td>Registering a NEW user with TriStar</td>
+                                <td>System admin credentials (shared account)</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <p>The admin session exists because when a new user is registering, they don't have TriStar credentials yet. We use the admin account to create their account in TriStar.</p>
+
+                    <h3>When Sessions Go Stale</h3>
+
+                    <div class="callout callout-warning">
+                        <div class="callout-label">Common Dev Issue</div>
+                        <p>A TriStar session can become invalid even if it hasn't expired. If you rebuild the tristar-mock Docker container, it loses all sessions. Our database still thinks the old tokens are valid, but TriStar won't accept them. This is the most common auth problem during development.</p>
+                    </div>
+                </section>
+
+                <!-- ═══ 7. The CSRF Token ═══ -->
+                <section id="7-csrf-token">
+                    <h2><span class="section-num">07</span> The CSRF Token</h2>
+
+                    <h3>What Problem Does It Solve?</h3>
+
+                    <p>CSRF (Cross-Site Request Forgery) is an attack where a malicious website tricks your browser into making a request to our app. Because the browser automatically sends cookies, our server would think the request came from you.</p>
+
+                    <p><strong>Example:</strong> You're logged into NWL (you have the cookie). You visit a malicious website. That website has hidden code that submits a form to <code>POST /api/orders</code> on our server. Your browser automatically attaches your <code>nwl_auth</code> cookie. Our server thinks YOU submitted an order.</p>
+
+                    <h3>How the CSRF Token Prevents This</h3>
+
+                    <p>The CSRF token is a secret that only our frontend knows. On every POST/PUT/DELETE request, the frontend must include this token in a special header (<code>X-XSRF-TOKEN</code>). A malicious website wouldn't know this token, so the request gets rejected.</p>
+
+                    <h3>The Flow</h3>
+
+<pre><code>BROWSER                               NWL BACKEND
+=======                               ===========
+
+1. App loads
+   Asks for a CSRF token
+   GET /api/auth/csrf-token -------->  2. Generate a random token
+                                          Send it back
+   <---------------------------------
+
+3. Frontend stores the token
+   in memory
+
+-- LATER, WHEN SUBMITTING DATA --
+
+4. POST /api/orders
+   Headers:
+     Cookie: nwl_auth=... (automatic)
+     X-XSRF-TOKEN: the-token (manual) -->
+                                       5. Check: does the token
+                                          in the header match?
+                                          YES --> process request
+                                          NO  --> 403 Forbidden</code></pre>
+
+                    <h3>Important Details</h3>
+
+                    <ul>
+                        <li>The CSRF token is only needed for <strong>POST, PUT, PATCH, DELETE</strong> requests (things that change data). GET requests don't need it.</li>
+                        <li>If a request fails because the CSRF token is invalid, the frontend <strong>automatically retries</strong> &mdash; it fetches a new token and replays the request.</li>
+                        <li>When testing with HTTPie or Postman, you need to manually fetch and include the CSRF token.</li>
+                    </ul>
+                </section>
+
+                <!-- ═══ 8. How Everything Connects ═══ -->
+                <section id="8-how-everything-connects">
+                    <h2><span class="section-num">08</span> How Everything Connects</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>A typical order submission hits all three auth layers: the cookie identifies the user, the Clio OAuth token fetches documents, and the TriStar session submits the order.</p>
+                    </div>
+
+                    <p>Here is what happens for a typical order submission, showing all three layers of authentication:</p>
+
+<pre><code>BROWSER                    NWL BACKEND                  CLIO API            TRISTAR API
+=======                    ===========                  ========            ===========
+
+1. User fills out order form
+   Clicks "Submit"
+        |
+        v
+2. POST /api/orders
+   Automatic: Cookie (nwl_auth)
+   Manual: CSRF token (X-XSRF-TOKEN)
+   Body: { order details }
+        |
+        v
+                           3. LAYER 1: Read the cookie
+                              Decrypt it
+                              "This is John from Smith &amp; Associates"
+                              Check CSRF token -- valid
+                                   |
+                                   v
+                           4. LAYER 2: Need to download documents
+                              from Clio for this order
+                              Use the Clio OAuth access_token
+                              from the database
+                              GET /matters/123/docs ----------->
+                                                                5. Clio validates token
+                                                                   Returns documents
+                              <---------------------------------
+                                   |
+                                   v
+                           6. LAYER 3: Need to submit order
+                              to TriStar
+                              Get TriStar session token
+                              (from cache, DB, or new login)
+                              POST /orders ---------------------------------------->
+                                                                                     7. TriStar validates
+                                                                                        session token
+                                                                                        Processes order
+                                                                                        Returns confirmation
+                              <------------------------------------------------------
+                                   |
+                                   v
+                           8. Save order in our database
+                              Return success to browser
+   <---------------------------
+        |
+        v
+9. User sees "Order submitted!"</code></pre>
+
+                    <h3>Summary of All Authentication Pieces</h3>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Piece</th>
+                                <th>Who creates it</th>
+                                <th>Who stores it</th>
+                                <th>Who sends it</th>
+                                <th>Who validates it</th>
+                                <th>Purpose</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td><strong>nwl_auth cookie</strong></td>
+                                <td>Our backend</td>
+                                <td>Browser</td>
+                                <td>Browser (automatic)</td>
+                                <td>Our backend</td>
+                                <td>Identify user to our app</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Clio OAuth token</strong></td>
+                                <td>Clio</td>
+                                <td>Our database</td>
+                                <td>Our backend</td>
+                                <td>Clio</td>
+                                <td>Let us access Clio data</td>
+                            </tr>
+                            <tr>
+                                <td><strong>TriStar session token</strong></td>
+                                <td>TriStar</td>
+                                <td>Memory + our database</td>
+                                <td>Our backend</td>
+                                <td>TriStar</td>
+                                <td>Let us submit orders</td>
+                            </tr>
+                            <tr>
+                                <td><strong>CSRF token</strong></td>
+                                <td>Our backend</td>
+                                <td>Frontend (in memory)</td>
+                                <td>Frontend (manual header)</td>
+                                <td>Our backend</td>
+                                <td>Prevent forged requests</td>
+                            </tr>
+                            <tr>
+                                <td><strong>Clio nonce</strong></td>
+                                <td>Clio</td>
+                                <td>Not stored (one-time use)</td>
+                                <td>Browser (URL parameter)</td>
+                                <td>Clio (via our backend)</td>
+                                <td>Prove user really came from Clio</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- ═══ 9. Troubleshooting ═══ -->
+                <section id="9-troubleshooting">
+                    <h2><span class="section-num">09</span> Troubleshooting</h2>
+
+                    <div class="troubleshoot-card">
+                        <h4>"401 - Authentication required. Please access this page through Clio"</h4>
+                        <div class="ts-label">What it means</div>
+                        <p>The <code>nwl_auth</code> cookie is missing or expired.</p>
+                        <div class="ts-label">Why it happens</div>
+                        <ul>
+                            <li>You haven't accessed the app from Clio (no nonce was provided)</li>
+                            <li>The cookie expired after 24 hours of inactivity</li>
+                            <li>You're using a different URL than when the cookie was set (e.g., <code>localhost</code> vs <code>127.0.0.1</code>)</li>
+                            <li>The database was wiped, so the encryption keys changed and old cookies can't be decrypted</li>
+                        </ul>
+                        <div class="ts-fix"><strong>Fix:</strong> Go to Clio and click the NWL button to get a fresh nonce and cookie.</div>
+                    </div>
+
+                    <div class="troubleshoot-card">
+                        <h4>"TriStar session errors after rebuilding the mock"</h4>
+                        <div class="ts-label">What it means</div>
+                        <p>Our app has cached session tokens that the mock no longer recognizes.</p>
+                        <div class="ts-label">Why it happens</div>
+                        <p>When you run <code>docker compose up --build --force-recreate tristar-mock</code>, the mock starts fresh with no sessions. But our database and memory cache still have the old tokens.</p>
+                        <div class="ts-fix"><strong>Fix:</strong> Clear sessions from the database: <code>DELETE FROM "VendorUserSessions"</code> then restart the API (to clear the memory cache). Always do both after rebuilding the mock.</div>
+                    </div>
+
+                    <div class="troubleshoot-card">
+                        <h4>"403 - CSRF Validation Failed"</h4>
+                        <div class="ts-label">What it means</div>
+                        <p>The CSRF token is missing or doesn't match.</p>
+                        <div class="ts-label">Why it happens</div>
+                        <ul>
+                            <li>Testing with HTTPie/Postman without including the CSRF token</li>
+                            <li>The app just loaded and the token hasn't been fetched yet</li>
+                            <li>The server restarted and the old token is no longer valid</li>
+                        </ul>
+                        <div class="ts-fix"><strong>Fix:</strong> The frontend handles this automatically by retrying. If testing manually, fetch the token from <code>GET /api/auth/csrf-token</code> first.</div>
+                    </div>
+
+                    <div class="troubleshoot-card">
+                        <h4>"User can log in but can't place orders"</h4>
+                        <div class="ts-label">What it means</div>
+                        <p>The user is authenticated with our app (has a cookie) but doesn't have TriStar credentials.</p>
+                        <div class="ts-label">Why it happens</div>
+                        <p>The user completed Clio login but never registered with TriStar. The order flow requires TriStar credentials stored in the <code>VendorUserAccounts</code> table.</p>
+                        <div class="ts-fix"><strong>Fix:</strong> The user needs to complete the registration flow first, which creates their TriStar account.</div>
+                    </div>
+
+                    <div class="troubleshoot-card">
+                        <h4>"Nonce already used / session replay"</h4>
+                        <div class="ts-label">What it means</div>
+                        <p>The one-time nonce from Clio was used more than once.</p>
+                        <div class="ts-label">Why it happens</div>
+                        <p>Someone bookmarked a URL that contains the nonce, or refreshed the page with the nonce still in the URL.</p>
+                        <div class="ts-fix"><strong>Fix:</strong> Clear the <code>nwl_auth</code> cookie from the browser, go back to Clio, and click the NWL button to get a fresh nonce.</div>
+                    </div>
+
+                    <div class="troubleshoot-card">
+                        <h4>"Ghost envelopes / orders showing stale data"</h4>
+                        <div class="ts-label">What it means</div>
+                        <p>Orders in our database reference TriStar job numbers that no longer exist.</p>
+                        <div class="ts-label">Why it happens</div>
+                        <p>After rebuilding the mock, it starts fresh. Our database still has orders pointing to the old mock's data.</p>
+                        <div class="ts-fix"><strong>Fix:</strong> For local development, clear the orders: <code>DELETE FROM "Orders"</code> and <code>DELETE FROM "OrderEnvelopes"</code>. This only affects your local database.</div>
+                    </div>
+                </section>
+
+            </div><!-- /guide-content -->
+        </div><!-- /guide-layout -->
+    </main>
+
+    <!-- Back to top button -->
+    <button class="back-to-top" id="backToTop" aria-label="Back to top" title="Back to top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+    </button>
+
+    <footer>
+        <p>&copy; 2026 Nationwide Learning Site</p>
+    </footer>
+
+    <script>
+        // ── Sticky sidebar active state ──
+        (function() {
+            var links = document.querySelectorAll('.guide-sidebar a');
+            var sections = [];
+            links.forEach(function(link) {
+                var id = link.getAttribute('href').replace('#', '');
+                var el = document.getElementById(id);
+                if (el) sections.push({ el: el, link: link });
+            });
+
+            function updateActive() {
+                var scrollTop = window.scrollY + 80;
+                var current = null;
+                for (var i = sections.length - 1; i >= 0; i--) {
+                    if (sections[i].el.offsetTop <= scrollTop) {
+                        current = sections[i];
+                        break;
+                    }
+                }
+                links.forEach(function(l) { l.classList.remove('active'); });
+                if (current) current.link.classList.add('active');
+            }
+
+            window.addEventListener('scroll', updateActive, { passive: true });
+            updateActive();
+        })();
+
+        // ── Back to top button ──
+        (function() {
+            var btn = document.getElementById('backToTop');
+            window.addEventListener('scroll', function() {
+                if (window.scrollY > 400) {
+                    btn.classList.add('visible');
+                } else {
+                    btn.classList.remove('visible');
+                }
+            }, { passive: true });
+            btn.addEventListener('click', function() {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        })();
+
+        // ── Smooth scroll for TOC links ──
+        document.querySelectorAll('.guide-sidebar a').forEach(function(link) {
+            link.addEventListener('click', function(e) {
+                var target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    e.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    </script>
+</body>
+</html>

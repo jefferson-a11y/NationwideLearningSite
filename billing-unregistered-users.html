@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NWL-144: Gracefully Handle Billing Page for Unregistered Users - Nationwide Learning Site</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ── Page-scoped overrides ── */
+        :root {
+            --g-sidebar: #141926;
+            --g-sidebar-text: #9aa5b8;
+            --g-sidebar-active: #6dd4a0;
+            --g-bg: #f7f8fa;
+            --g-surface: #ffffff;
+            --g-text: #1e2533;
+            --g-muted: #5f6b80;
+            --g-accent: #2d8a4e;
+            --g-accent-light: #e9f7ef;
+            --g-accent-dark: #1a5c33;
+            --g-orange: #c4841d;
+            --g-orange-light: #fef3e2;
+            --g-blue: #3b6fcd;
+            --g-blue-light: #eaf1fc;
+            --g-border: #dfe3ea;
+            --g-code-bg: #0f1219;
+            --g-section-num: #2d8a4e;
+        }
+
+        body.billing-page {
+            font-family: 'Outfit', sans-serif;
+            background: var(--g-bg);
+            color: var(--g-text);
+            margin: 0;
+            padding: 0;
+            line-height: 1.7;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body.billing-page header {
+            background: linear-gradient(135deg, #141926 0%, #1e2a40 50%, #253352 100%);
+            color: #fff;
+            padding: 2.5rem 2rem 2rem;
+            text-align: left;
+            border-bottom: 3px solid var(--g-accent);
+        }
+
+        body.billing-page header .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        body.billing-page header h1 {
+            font-family: 'Fraunces', serif;
+            font-size: 2rem;
+            font-weight: 700;
+            color: #fff;
+            border: none;
+            margin: 0 0 0.6rem;
+            padding: 0;
+            letter-spacing: -0.02em;
+            line-height: 1.25;
+        }
+
+        body.billing-page header .subtitle {
+            color: var(--g-sidebar-text);
+            font-size: 1rem;
+            font-weight: 300;
+            margin: 0 0 1rem;
+            max-width: 640px;
+            line-height: 1.6;
+        }
+
+        body.billing-page header .breadcrumb {
+            font-size: 0.85rem;
+            color: var(--g-sidebar-text);
+        }
+
+        body.billing-page header .breadcrumb a {
+            color: var(--g-sidebar-active);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        body.billing-page header .breadcrumb a:hover {
+            border-bottom-color: var(--g-sidebar-active);
+        }
+
+        .header-tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-top: 0.75rem;
+        }
+
+        .header-tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 500;
+            padding: 0.2em 0.65em;
+            border-radius: 99px;
+            background: rgba(109, 212, 160, 0.12);
+            color: var(--g-sidebar-active);
+            border: 1px solid rgba(109, 212, 160, 0.2);
+        }
+
+        .ticket-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 0.2em 0.65em;
+            border-radius: 99px;
+            background: rgba(109, 212, 160, 0.18);
+            color: var(--g-sidebar-active);
+            border: 1px solid rgba(109, 212, 160, 0.3);
+            margin-bottom: 0.6rem;
+            display: inline-block;
+        }
+
+        /* ── Layout ── */
+        .guide-layout {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            max-width: 1360px;
+            margin: 0 auto;
+            min-height: calc(100vh - 120px);
+        }
+
+        /* ── Sidebar ── */
+        .guide-sidebar {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            background: var(--g-sidebar);
+            padding: 1.5rem 0;
+            border-right: 1px solid #232b3d;
+            scrollbar-width: thin;
+            scrollbar-color: #2e3650 transparent;
+        }
+
+        .guide-sidebar::-webkit-scrollbar { width: 4px; }
+        .guide-sidebar::-webkit-scrollbar-thumb { background: #2e3650; border-radius: 4px; }
+
+        .guide-sidebar .toc-label {
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: #5a6478;
+            padding: 0 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .guide-sidebar a {
+            display: block;
+            padding: 0.45rem 1.25rem;
+            color: var(--g-sidebar-text);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 400;
+            line-height: 1.4;
+            border-left: 3px solid transparent;
+            transition: all 0.15s ease;
+        }
+
+        .guide-sidebar a:hover {
+            color: #dce4f0;
+            background: rgba(255,255,255,0.03);
+            text-decoration: none;
+        }
+
+        .guide-sidebar a.active {
+            color: var(--g-sidebar-active);
+            border-left-color: var(--g-sidebar-active);
+            background: rgba(109, 212, 160, 0.06);
+            font-weight: 500;
+        }
+
+        .guide-sidebar a .toc-num {
+            color: #5a6478;
+            font-weight: 500;
+            margin-right: 0.4em;
+            font-size: 0.78rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ── Main content ── */
+        .guide-content {
+            padding: 2.5rem 3rem 6rem;
+            max-width: 820px;
+            background: var(--g-surface);
+            box-shadow: none;
+        }
+
+        body.billing-page main {
+            background: none;
+            box-shadow: none;
+            padding: 0;
+            max-width: none;
+        }
+
+        /* ── Sections ── */
+        .guide-content section {
+            margin-bottom: 3.5rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid var(--g-border);
+        }
+
+        .guide-content section:last-child { border-bottom: none; }
+
+        body.billing-page .guide-content h2 {
+            font-family: 'Fraunces', serif;
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 0;
+            padding-top: 1.5rem;
+            padding-bottom: 0.3rem;
+            border-bottom: none;
+            letter-spacing: -0.01em;
+        }
+
+        body.billing-page .guide-content h2 .section-num {
+            color: var(--g-section-num);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85em;
+            font-weight: 500;
+            margin-right: 0.3em;
+        }
+
+        body.billing-page .guide-content h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px dashed var(--g-border);
+        }
+
+        body.billing-page .guide-content p {
+            font-size: 0.94rem;
+            line-height: 1.75;
+            color: #3a3f4d;
+        }
+
+        body.billing-page .guide-content ul,
+        body.billing-page .guide-content ol {
+            font-size: 0.92rem;
+            color: #3a3f4d;
+        }
+
+        body.billing-page .guide-content li {
+            margin-bottom: 0.45rem;
+            line-height: 1.65;
+        }
+
+        /* ── TL;DR ── */
+        .tldr {
+            background: var(--g-accent-light);
+            border: 1px solid #b0dfc3;
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin: 1rem 0 1.5rem;
+        }
+
+        .tldr-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--g-accent);
+            margin-bottom: 0.35rem;
+        }
+
+        .tldr p {
+            font-size: 0.9rem !important;
+            color: var(--g-accent-dark) !important;
+            margin: 0 !important;
+            line-height: 1.6 !important;
+        }
+
+        /* ── Callouts ── */
+        body.billing-page .callout {
+            border-radius: 8px;
+            padding: 0.9rem 1.15rem;
+            margin: 1.25rem 0;
+            font-size: 0.9rem;
+            border-left-width: 4px;
+        }
+
+        body.billing-page .callout p { margin: 0 !important; font-size: 0.9rem !important; }
+
+        body.billing-page .callout-info {
+            border-left-color: var(--g-blue);
+            background: var(--g-blue-light);
+        }
+        body.billing-page .callout-info p { color: #2a4068 !important; }
+
+        body.billing-page .callout-warning {
+            border-left-color: var(--g-orange);
+            background: var(--g-orange-light);
+        }
+        body.billing-page .callout-warning p { color: #6a4a10 !important; }
+
+        body.billing-page .callout-success {
+            border-left-color: var(--g-accent);
+            background: var(--g-accent-light);
+        }
+        body.billing-page .callout-success p { color: var(--g-accent-dark) !important; }
+
+        body.billing-page .callout-error {
+            border-left-color: #c0392b;
+            background: #fbe9ea;
+        }
+        body.billing-page .callout-error p { color: #7a1f1f !important; }
+
+        .callout-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.3rem;
+            opacity: 0.7;
+        }
+
+        /* ── Code ── */
+        body.billing-page pre {
+            background: var(--g-code-bg);
+            color: #c9d1d9;
+            border: 1px solid #21262d;
+            border-radius: 8px;
+            padding: 1.1rem 1.25rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            line-height: 1.55;
+            overflow-x: auto;
+        }
+
+        body.billing-page code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.84em;
+            background: #edf1f7;
+            color: #3b5998;
+            padding: 0.15em 0.4em;
+            border-radius: 4px;
+        }
+
+        body.billing-page pre code {
+            background: none;
+            color: inherit;
+            padding: 0;
+        }
+
+        /* ── Tables ── */
+        body.billing-page table {
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            overflow: hidden;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.87rem;
+            width: 100%;
+        }
+
+        body.billing-page th {
+            background: #f2f4f8;
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--g-muted);
+            border-bottom: 2px solid var(--g-border);
+        }
+
+        body.billing-page th, body.billing-page td {
+            padding: 0.65rem 0.9rem;
+            border: none;
+            border-bottom: 1px solid #edf0f5;
+        }
+
+        body.billing-page tr:last-child td { border-bottom: none; }
+        body.billing-page tr:hover td { background: #f8f9fb; }
+
+        /* ── Request chain steps ── */
+        .chain-steps {
+            margin: 1.25rem 0;
+        }
+
+        .chain-step {
+            display: flex;
+            gap: 1rem;
+            align-items: stretch;
+        }
+
+        .chain-track {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 32px;
+            flex-shrink: 0;
+        }
+
+        .chain-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--g-accent);
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            z-index: 1;
+        }
+
+        .chain-line {
+            width: 2px;
+            flex: 1;
+            background: #b0dfc3;
+        }
+
+        .chain-card {
+            flex: 1;
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 0.85rem 1.1rem;
+            margin-bottom: 0.6rem;
+            transition: box-shadow 0.2s;
+        }
+
+        .chain-card:hover { box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+
+        .chain-card-title {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--g-text);
+            margin-bottom: 0.3rem;
+        }
+
+        .chain-card-body {
+            font-size: 0.84rem;
+            color: var(--g-muted);
+            line-height: 1.55;
+        }
+
+        .chain-card-body code { font-size: 0.8em; }
+
+        .chain-card-layer {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 500;
+            padding: 0.15em 0.5em;
+            border-radius: 4px;
+            background: var(--g-accent-light);
+            color: var(--g-accent);
+            display: inline-block;
+            margin-bottom: 0.4rem;
+        }
+
+        /* ── Key concept cards ── */
+        .concept-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.75rem;
+            margin: 1.25rem 0;
+        }
+
+        .concept-card {
+            background: #f8f9fb;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 0.9rem 1rem;
+            transition: border-color 0.2s;
+        }
+
+        .concept-card:hover {
+            border-color: var(--g-accent);
+        }
+
+        .concept-card-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--g-accent);
+            margin-bottom: 0.3rem;
+        }
+
+        .concept-card-desc {
+            font-size: 0.84rem;
+            color: var(--g-muted);
+            line-height: 1.55;
+        }
+
+        /* ── Decision box ── */
+        .decision-box {
+            background: linear-gradient(135deg, #141926 0%, #253352 100%);
+            color: #dce4f0;
+            border-radius: 10px;
+            padding: 1.1rem 1.35rem;
+            margin: 1.25rem 0;
+            font-size: 0.9rem;
+            line-height: 1.65;
+            border-left: 4px solid var(--g-sidebar-active);
+        }
+
+        .decision-box strong {
+            color: var(--g-sidebar-active);
+        }
+
+        .decision-box code {
+            background: rgba(109,212,160,0.15);
+            color: var(--g-sidebar-active);
+        }
+
+        /* ── Change cards ── */
+        .change-card {
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin: 1rem 0;
+            border-left: 4px solid var(--g-accent);
+        }
+
+        .change-card-title {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: var(--g-accent);
+            margin-bottom: 0.5rem;
+        }
+
+        .change-card p {
+            font-size: 0.88rem !important;
+            line-height: 1.65 !important;
+        }
+
+        /* ── Not-changed list ── */
+        .not-changed-list {
+            list-style: none;
+            padding: 0;
+            margin: 1rem 0;
+        }
+
+        .not-changed-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            padding: 0.5rem 0.75rem;
+            margin: 0.3rem 0;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            line-height: 1.55;
+            color: #3a3f4d;
+            background: #f8f9fb;
+            border: 1px solid transparent;
+            transition: all 0.15s;
+        }
+
+        .not-changed-list li:hover {
+            background: #f2f4f8;
+            border-color: var(--g-border);
+        }
+
+        .nc-icon {
+            flex-shrink: 0;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #f2f4f8;
+            color: var(--g-muted);
+            font-size: 0.68rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 2px;
+            border: 1px solid var(--g-border);
+        }
+
+        /* ── Before / After comparison ── */
+        .before-after {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin: 1rem 0;
+        }
+
+        .before-card, .after-card {
+            border-radius: 8px;
+            padding: 1rem 1.15rem;
+            font-size: 0.87rem;
+            line-height: 1.55;
+        }
+
+        .before-card {
+            background: #fbe9ea;
+            border: 1px solid #f0c1c4;
+            color: #5a1a1a;
+        }
+
+        .after-card {
+            background: var(--g-accent-light);
+            border: 1px solid #b0dfc3;
+            color: var(--g-accent-dark);
+        }
+
+        .ba-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.35rem;
+            opacity: 0.65;
+        }
+
+        .ba-content {
+            font-size: 0.88rem;
+            line-height: 1.6;
+        }
+
+        /* ── Blockquote ── */
+        body.billing-page blockquote {
+            border-left: 3px solid var(--g-accent);
+            background: var(--g-accent-light);
+            padding: 0.8rem 1rem;
+            border-radius: 0 6px 6px 0;
+            margin: 1rem 0;
+            font-style: normal;
+            color: var(--g-accent-dark);
+            font-size: 0.88rem;
+        }
+
+        body.billing-page blockquote p { color: var(--g-accent-dark) !important; font-size: 0.88rem !important; }
+
+        /* ── Back to top ── */
+        .back-to-top {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--g-sidebar);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+
+        .back-to-top.visible { opacity: 1; transform: translateY(0); }
+        .back-to-top:hover { background: var(--g-accent); }
+        .back-to-top svg { width: 18px; height: 18px; }
+
+        /* ── Footer ── */
+        body.billing-page footer {
+            position: static;
+            background: var(--g-sidebar);
+            text-align: center;
+            padding: 1.5rem;
+            font-size: 0.82rem;
+            color: var(--g-sidebar-text);
+        }
+
+        /* ── Responsive ── */
+        @media (max-width: 900px) {
+            .guide-layout { grid-template-columns: 1fr; }
+            .guide-sidebar { display: none; }
+            .guide-content { padding: 1.5rem; }
+            body.billing-page header h1 { font-size: 1.5rem; }
+            .concept-grid { grid-template-columns: 1fr; }
+            .before-after { grid-template-columns: 1fr; }
+        }
+
+        .guide-content section[id] { scroll-margin-top: 1rem; }
+    </style>
+</head>
+<body class="billing-page">
+
+    <header>
+        <div class="header-inner">
+            <p class="breadcrumb"><a href="index.html">Home</a> / NWL-144</p>
+            <span class="ticket-badge">NWL-144</span>
+            <h1>Gracefully Handle Billing Page for Unregistered Users</h1>
+            <p class="subtitle">When an unregistered user opens the Billing page, they see a misleading error instead of guidance. This doc traces the problem through every layer and explains the fix.</p>
+            <div class="header-tags">
+                <span class="header-tag">React</span>
+                <span class="header-tag">Frontend Guard</span>
+                <span class="header-tag">Billing</span>
+                <span class="header-tag">UX</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="guide-layout">
+
+            <!-- ── Sidebar ── -->
+            <aside class="guide-sidebar">
+                <div class="toc-label">On This Page</div>
+                <a href="#1-the-problem"><span class="toc-num">01</span> The Problem</a>
+                <a href="#2-how-it-works"><span class="toc-num">02</span> How the System Works</a>
+                <a href="#3-strategy"><span class="toc-num">03</span> Strategy</a>
+                <a href="#4-implementation"><span class="toc-num">04</span> Implementation</a>
+                <a href="#5-component-structure"><span class="toc-num">05</span> Component Structure</a>
+                <a href="#6-testing"><span class="toc-num">06</span> Testing Scenarios</a>
+            </aside>
+
+            <!-- ── Content ── -->
+            <div class="guide-content">
+
+                <!-- ═══ 1. The Problem ═══ -->
+                <section id="1-the-problem">
+                    <h2><span class="section-num">01</span> The Problem</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>An unregistered user on the Billing page triggers an API call that always fails. They see <em>"Failed to load payment methods. Please try again"</em> &mdash; a misleading message with no path forward. The frontend already knows the user isn't registered, so it should never make the call.</p>
+                    </div>
+
+                    <p>When an unregistered user navigates to the Billing page, the page immediately tries to fetch their payment methods from the backend. This request is guaranteed to fail because payment methods are stored in TriStar (our vendor), and unregistered users don't have a TriStar account yet.</p>
+
+                    <p>Instead of explaining this to the user, the page displays a generic error: <em>"Failed to load payment methods. Please try again."</em> Retrying will never work &mdash; the user needs to complete registration first, but the error doesn't tell them that.</p>
+
+                    <h3>Why this is a problem</h3>
+
+                    <ol>
+                        <li><strong>Misleading error.</strong> "Please try again" implies a temporary failure. In reality, the user can never load payment methods until they register. The message offers no guidance.</li>
+                        <li><strong>Wasted API call.</strong> The frontend already knows whether the user is registered (the auth store has an <code>isRegistered</code> flag). Making a request that will always fail wastes a network round-trip and creates unnecessary error logs in the backend.</li>
+                        <li><strong>Dead end.</strong> The user sees a red error with no way to understand what to do next or how to get to registration.</li>
+                    </ol>
+
+                    <div class="decision-box">
+                        <strong>The core issue:</strong> the frontend has enough information to prevent this entirely, but it doesn't check before making the request.
+                    </div>
+                </section>
+
+                <!-- ═══ 2. How the System Works ═══ -->
+                <section id="2-how-it-works">
+                    <h2><span class="section-num">02</span> How the System Works</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>The Billing page calls the backend, the backend looks for a TriStar vendor account, finds nothing for unregistered users, throws a <code>ValidationException</code>, and the frontend shows a generic error. Seven steps, each doing exactly what it's designed to do &mdash; but the end result is a bad UX.</p>
+                    </div>
+
+                    <p>Understanding why the error occurs requires tracing the request from the frontend through the backend to the vendor API.</p>
+
+                    <h3>The request chain</h3>
+
+                    <div class="chain-steps">
+                        <div class="chain-step">
+                            <div class="chain-track"><div class="chain-num">1</div><div class="chain-line"></div></div>
+                            <div class="chain-card">
+                                <span class="chain-card-layer">Frontend</span>
+                                <div class="chain-card-title">Frontend makes the request</div>
+                                <div class="chain-card-body">When the <code>Invoices</code> component mounts, it calls <code>fetchPaymentMethods</code> which sends a GET request to the backend. This happens unconditionally &mdash; it doesn't check whether the user is registered first.</div>
+                            </div>
+                        </div>
+                        <div class="chain-step">
+                            <div class="chain-track"><div class="chain-num">2</div><div class="chain-line"></div></div>
+                            <div class="chain-card">
+                                <span class="chain-card-layer">Controller</span>
+                                <div class="chain-card-title">Controller receives the request</div>
+                                <div class="chain-card-body">The <code>BillingController</code> validates that the user is authenticated (via <code>RequireClioAuth</code>) and delegates to the <code>BillingOrchestrator</code>. It's a thin controller.</div>
+                            </div>
+                        </div>
+                        <div class="chain-step">
+                            <div class="chain-track"><div class="chain-num">3</div><div class="chain-line"></div></div>
+                            <div class="chain-card">
+                                <span class="chain-card-layer">Orchestrator</span>
+                                <div class="chain-card-title">Orchestrator delegates to the service</div>
+                                <div class="chain-card-body">The <code>BillingOrchestrator</code> is a pass-through &mdash; it calls <code>BillingService.GetPaymentMethodsAsync()</code> and returns the result. Per our architecture rules, orchestrators only coordinate.</div>
+                            </div>
+                        </div>
+                        <div class="chain-step">
+                            <div class="chain-track"><div class="chain-num">4</div><div class="chain-line"></div></div>
+                            <div class="chain-card">
+                                <span class="chain-card-layer">Service</span>
+                                <div class="chain-card-title">Service looks up the vendor account</div>
+                                <div class="chain-card-body">The <code>BillingService</code> calls <code>VendorUserAccountRepository.GetByUserAndVendorAsync()</code> to find the user's TriStar vendor account. For unregistered users, this returns <code>null</code> &mdash; no account exists.</div>
+                            </div>
+                        </div>
+                        <div class="chain-step">
+                            <div class="chain-track"><div class="chain-num">5</div><div class="chain-line"></div></div>
+                            <div class="chain-card">
+                                <span class="chain-card-layer">Service</span>
+                                <div class="chain-card-title">Service throws an exception</div>
+                                <div class="chain-card-body">The <code>BillingService</code> checks whether the vendor account was found. When it's missing, it throws a <code>ValidationException</code> with the message <em>"User vendor account is not configured"</em>.</div>
+                            </div>
+                        </div>
+                        <div class="chain-step">
+                            <div class="chain-track"><div class="chain-num">6</div><div class="chain-line"></div></div>
+                            <div class="chain-card">
+                                <span class="chain-card-layer">Middleware</span>
+                                <div class="chain-card-title">Middleware catches the exception</div>
+                                <div class="chain-card-body">The <code>GlobalExceptionHandlingMiddleware</code> catches the unhandled exception. For <code>ValidationException</code>, it returns an HTTP 400 (Bad Request) with the error detail.</div>
+                            </div>
+                        </div>
+                        <div class="chain-step">
+                            <div class="chain-track"><div class="chain-num">7</div></div>
+                            <div class="chain-card">
+                                <span class="chain-card-layer">Frontend</span>
+                                <div class="chain-card-title">Frontend shows a generic error</div>
+                                <div class="chain-card-body">The <code>fetchPaymentMethods</code> function sees the 400 response, catches the error, and sets the error state to <em>"Failed to load payment methods. Please try again."</em> &mdash; hiding the actual cause.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3>Key concepts</h3>
+
+                    <div class="concept-grid">
+                        <div class="concept-card">
+                            <div class="concept-card-name">Vendor Account</div>
+                            <div class="concept-card-desc">A database record (<code>VendorUserAccount</code>) linking a NWL user to TriStar. Stores the customer code and encrypted credentials. Created during registration &mdash; does not exist for unregistered users.</div>
+                        </div>
+                        <div class="concept-card">
+                            <div class="concept-card-name">Registration</div>
+                            <div class="concept-card-desc">A multi-step process (firm info, payment, review) handled by the <code>InlineRegistration</code> component on the Dashboard. Creates the <code>VendorUserAccount</code> and sets <code>isRegistered</code> to <code>true</code>.</div>
+                        </div>
+                        <div class="concept-card">
+                            <div class="concept-card-name">isRegistered Flag</div>
+                            <div class="concept-card-desc">A boolean on the <code>ClioUser</code> object in the frontend auth store (<code>clioAuthStore</code>). Set when the user's session loads via <code>GET /api/auth/current</code>. Available at all times, no extra API call needed.</div>
+                        </div>
+                        <div class="concept-card">
+                            <div class="concept-card-name">Global Exception Middleware</div>
+                            <div class="concept-card-desc">Catches unhandled exceptions in the ASP.NET pipeline and maps them to HTTP status codes: <code>ValidationException</code> &rarr; 400, <code>NotFoundException</code> &rarr; 404, <code>TristarServiceException</code> &rarr; 503.</div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ 3. Strategy ═══ -->
+                <section id="3-strategy">
+                    <h2><span class="section-num">03</span> Strategy</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Fix it on the frontend: check <code>isRegistered</code> before making the API call. If the user isn't registered, show a helpful message with a button to navigate to registration. Don't auto-redirect &mdash; that's disorienting.</p>
+                    </div>
+
+                    <div class="decision-box">
+                        <strong>The principle:</strong> don't make API calls you know will fail.
+                    </div>
+
+                    <p>Since the frontend already has the <code>isRegistered</code> flag from the auth store, it can decide before making any request whether the user can access billing features. If they're not registered, show a helpful message instead of making a doomed API call.</p>
+
+                    <h3>Why fix on the frontend, not the backend</h3>
+
+                    <p>The backend could return a friendlier error message, but:</p>
+
+                    <ul>
+                        <li>The frontend already has the <code>isRegistered</code> flag &mdash; no additional information is needed</li>
+                        <li>Avoiding the API call entirely is better than making it and handling the error. It's faster (no network round-trip), cleaner (no error in backend logs), and gives instant feedback</li>
+                        <li>The backend's <code>ValidationException</code> is still correct as defense in depth &mdash; if someone calls the API directly, they still get a proper 400 error</li>
+                    </ul>
+
+                    <h3>Why show a message instead of auto-redirecting</h3>
+
+                    <p>The issue description suggested redirecting to registration. I chose to show an explanatory message with a button instead because:</p>
+
+                    <ul>
+                        <li>An instant redirect is disorienting &mdash; the user clicked "Billing" and suddenly they're somewhere else with no explanation</li>
+                        <li>The registration flow is embedded in the Dashboard page (via <code>InlineRegistration</code>), not on its own route. Redirecting to <code>/dashboard</code> without context would just show the dashboard, not the registration form</li>
+                        <li>A message explaining "you need to register first" respects the user's intent and gives them the choice to navigate when ready</li>
+                    </ul>
+
+                    <div class="callout callout-success">
+                        <div class="callout-label">Design decision</div>
+                        <p>Show a clear prompt with a "Go to Registration" button. The user understands <em>why</em> billing isn't available and can act on their own terms.</p>
+                    </div>
+                </section>
+
+                <!-- ═══ 4. Implementation ═══ -->
+                <section id="4-implementation">
+                    <h2><span class="section-num">04</span> Implementation</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>All changes are in a single file: <code>Invoices.tsx</code>. Three changes: derive registration status from the auth store, skip the API call for unregistered users, and render a registration prompt instead of the billing page.</p>
+                    </div>
+
+                    <p>All changes are in a single file: <code>Invoices.tsx</code> (the Billing page component).</p>
+
+                    <div class="change-card">
+                        <div class="change-card-title">Change 1: Derive registration status</div>
+                        <p>Added a variable <code>isRegistered</code> that reads <code>user.isRegistered</code> from the auth store (via the <code>useClioAuth</code> hook). This value is available immediately when the component renders &mdash; no API call needed. It defaults to <code>false</code> if the user object hasn't loaded yet.</p>
+                    </div>
+
+                    <div class="change-card">
+                        <div class="change-card-title">Change 2: Skip the API call for unregistered users</div>
+                        <p>The <code>useEffect</code> hook that triggers <code>fetchPaymentMethods</code> on mount now checks <code>isRegistered</code> first. If the user is registered, it fetches payment methods as before. If not, it simply sets the loading state to <code>false</code> (so the component exits the loading spinner) and does nothing else.</p>
+                        <p>The <code>isRegistered</code> value is included as a dependency of the effect, which means if the user completes registration elsewhere and the auth store updates, the effect will re-run and fetch payment methods automatically.</p>
+                    </div>
+
+                    <div class="change-card">
+                        <div class="change-card-title">Change 3: Show a registration prompt for unregistered users</div>
+                        <p>The component's render now has two branches:</p>
+                        <ul>
+                            <li><strong>Unregistered branch</strong> &mdash; Displays a centered prompt with a <code>UserPlus</code> icon, a heading ("Registration required"), an explanatory paragraph, and a "Go to Registration" button that navigates to <code>/dashboard</code>.</li>
+                            <li><strong>Registered branch</strong> &mdash; The original billing page content, completely unchanged. The <code>SectionCard</code> with payment methods, the loading/error/empty states, and the <code>AddCreditCardModal</code> all remain exactly as they were.</li>
+                        </ul>
+                    </div>
+
+                    <h3>What was NOT changed</h3>
+
+                    <ul class="not-changed-list">
+                        <li><span class="nc-icon">&mdash;</span> <strong>Backend</strong> &mdash; No changes to <code>BillingController</code>, <code>BillingOrchestrator</code>, <code>BillingService</code>, or the middleware. The backend still returns a 400 error for unregistered users (defense in depth), but the frontend no longer triggers it.</li>
+                        <li><span class="nc-icon">&mdash;</span> <strong><code>fetchPaymentMethods</code> function</strong> &mdash; The fetch logic, error handling, and response parsing are unchanged. They still work correctly for registered users who encounter genuine errors.</li>
+                        <li><span class="nc-icon">&mdash;</span> <strong><code>AddCreditCardModal</code></strong> &mdash; Only rendered in the registered branch, so it's inaccessible to unregistered users without any additional guard.</li>
+                    </ul>
+                </section>
+
+                <!-- ═══ 5. Component Structure ═══ -->
+                <section id="5-component-structure">
+                    <h2><span class="section-num">05</span> Component Structure</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Before: one code path, always renders billing content (broken for unregistered users). After: an <code>isRegistered</code> check splits the render into two clean branches &mdash; registration prompt or full billing page.</p>
+                    </div>
+
+                    <h3>Before the fix</h3>
+                    <p>The <code>Invoices</code> component always rendered the same content: a <code>SectionCard</code> titled "Payment Methods" with an "Add Card" button, and then one of four states inside it &mdash; loading spinner, error alert, empty state, or the payment methods list. For unregistered users, it always landed on the error alert.</p>
+
+                    <h3>After the fix</h3>
+                    <p>The <code>Invoices</code> component first checks <code>isRegistered</code>. If false, it renders the registration prompt (icon, heading, text, button) &mdash; the <code>SectionCard</code> and <code>AddCreditCardModal</code> are not rendered at all. If true, it renders the original billing page exactly as before.</p>
+
+                    <div class="before-after">
+                        <div class="before-card">
+                            <div class="ba-label">Before</div>
+                            <div class="ba-content">
+                                <strong>One path:</strong> Always renders <code>SectionCard</code> &rarr; always calls API &rarr; unregistered users see error alert with "Please try again"
+                            </div>
+                        </div>
+                        <div class="after-card">
+                            <div class="ba-label">After</div>
+                            <div class="ba-content">
+                                <strong>Two paths:</strong> Check <code>isRegistered</code> first. Unregistered &rarr; registration prompt (no API call). Registered &rarr; original billing page, unchanged.
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ 6. Testing Scenarios ═══ -->
+                <section id="6-testing">
+                    <h2><span class="section-num">06</span> Testing Scenarios</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Four scenarios covering unregistered users, registered users, empty state, and the auth-loading edge case. The fix changes behavior only for unregistered users &mdash; all other paths are untouched.</p>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Scenario</th>
+                                <th>Before</th>
+                                <th>After</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Unregistered user opens Billing</td>
+                                <td>API call fails, generic error shown</td>
+                                <td>Registration prompt with "Go to Registration" button, no API call</td>
+                            </tr>
+                            <tr>
+                                <td>Registered user opens Billing</td>
+                                <td>Payment methods load normally</td>
+                                <td>Same &mdash; unchanged</td>
+                            </tr>
+                            <tr>
+                                <td>Registered user with no payment methods</td>
+                                <td>Empty state shown</td>
+                                <td>Same &mdash; unchanged</td>
+                            </tr>
+                            <tr>
+                                <td>User not yet authenticated (session loading)</td>
+                                <td><code>isRegistered</code> defaults to false</td>
+                                <td>Registration prompt shown briefly until auth completes, then switches to the correct view</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Note</div>
+                        <p>The last scenario (session loading) means a registered user may briefly see the registration prompt before the auth store hydrates. This is a minor flash that resolves within milliseconds and is preferable to making a failing API call.</p>
+                    </div>
+                </section>
+
+            </div><!-- /guide-content -->
+        </div><!-- /guide-layout -->
+    </main>
+
+    <!-- Back to top -->
+    <button class="back-to-top" id="backToTop" aria-label="Back to top" title="Back to top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+    </button>
+
+    <footer>
+        <p>&copy; 2026 Nationwide Learning Site</p>
+    </footer>
+
+    <script>
+        // ── Sidebar active state ──
+        (function() {
+            var links = document.querySelectorAll('.guide-sidebar a');
+            var sections = [];
+            links.forEach(function(link) {
+                var id = link.getAttribute('href').replace('#', '');
+                var el = document.getElementById(id);
+                if (el) sections.push({ el: el, link: link });
+            });
+
+            function updateActive() {
+                var scrollTop = window.scrollY + 80;
+                var current = null;
+                for (var i = sections.length - 1; i >= 0; i--) {
+                    if (sections[i].el.offsetTop <= scrollTop) {
+                        current = sections[i];
+                        break;
+                    }
+                }
+                links.forEach(function(l) { l.classList.remove('active'); });
+                if (current) current.link.classList.add('active');
+            }
+
+            window.addEventListener('scroll', updateActive, { passive: true });
+            updateActive();
+        })();
+
+        // ── Back to top ──
+        (function() {
+            var btn = document.getElementById('backToTop');
+            window.addEventListener('scroll', function() {
+                btn.classList.toggle('visible', window.scrollY > 400);
+            }, { passive: true });
+            btn.addEventListener('click', function() {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        })();
+
+        // ── Smooth scroll for TOC links ──
+        document.querySelectorAll('.guide-sidebar a').forEach(function(link) {
+            link.addEventListener('click', function(e) {
+                var target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    e.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    </script>
+</body>
+</html>

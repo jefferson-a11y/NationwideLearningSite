@@ -1,0 +1,1425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Approaching Backend Integrations Without Documentation - Nationwide Learning Site</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ── Page-scoped overrides ── */
+        :root {
+            --g-sidebar: #141926;
+            --g-sidebar-text: #9aa5b8;
+            --g-sidebar-active: #7eb8f7;
+            --g-bg: #f7f8fa;
+            --g-surface: #ffffff;
+            --g-text: #1e2533;
+            --g-muted: #5f6b80;
+            --g-accent: #3b6fcd;
+            --g-accent-light: #eaf1fc;
+            --g-accent-dark: #2a4f96;
+            --g-teal: #2d7d7b;
+            --g-teal-light: #e6f5f4;
+            --g-orange: #c4841d;
+            --g-orange-light: #fef3e2;
+            --g-border: #dfe3ea;
+            --g-code-bg: #0f1219;
+            --g-section-num: #3b6fcd;
+        }
+
+        body.integrations-page {
+            font-family: 'Outfit', sans-serif;
+            background: var(--g-bg);
+            color: var(--g-text);
+            margin: 0;
+            padding: 0;
+            line-height: 1.7;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body.integrations-page header {
+            background: linear-gradient(135deg, #141926 0%, #1e2a40 50%, #253352 100%);
+            color: #fff;
+            padding: 2.5rem 2rem 2rem;
+            text-align: left;
+            border-bottom: 3px solid var(--g-accent);
+        }
+
+        body.integrations-page header .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        body.integrations-page header h1 {
+            font-family: 'Fraunces', serif;
+            font-size: 2rem;
+            font-weight: 700;
+            color: #fff;
+            border: none;
+            margin: 0 0 0.6rem;
+            padding: 0;
+            letter-spacing: -0.02em;
+            line-height: 1.25;
+        }
+
+        body.integrations-page header .subtitle {
+            color: var(--g-sidebar-text);
+            font-size: 1rem;
+            font-weight: 300;
+            margin: 0 0 1rem;
+            max-width: 640px;
+            line-height: 1.6;
+        }
+
+        body.integrations-page header .breadcrumb {
+            font-size: 0.85rem;
+            color: var(--g-sidebar-text);
+        }
+
+        body.integrations-page header .breadcrumb a {
+            color: var(--g-sidebar-active);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        body.integrations-page header .breadcrumb a:hover {
+            border-bottom-color: var(--g-sidebar-active);
+        }
+
+        .header-tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-top: 0.75rem;
+        }
+
+        .header-tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 500;
+            padding: 0.2em 0.65em;
+            border-radius: 99px;
+            background: rgba(126, 184, 247, 0.12);
+            color: var(--g-sidebar-active);
+            border: 1px solid rgba(126, 184, 247, 0.2);
+        }
+
+        /* ── Layout ── */
+        .guide-layout {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            max-width: 1360px;
+            margin: 0 auto;
+            min-height: calc(100vh - 120px);
+        }
+
+        /* ── Sidebar ── */
+        .guide-sidebar {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            background: var(--g-sidebar);
+            padding: 1.5rem 0;
+            border-right: 1px solid #232b3d;
+            scrollbar-width: thin;
+            scrollbar-color: #2e3650 transparent;
+        }
+
+        .guide-sidebar::-webkit-scrollbar { width: 4px; }
+        .guide-sidebar::-webkit-scrollbar-thumb { background: #2e3650; border-radius: 4px; }
+
+        .guide-sidebar .toc-label {
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: #5a6478;
+            padding: 0 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .guide-sidebar a {
+            display: block;
+            padding: 0.45rem 1.25rem;
+            color: var(--g-sidebar-text);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 400;
+            line-height: 1.4;
+            border-left: 3px solid transparent;
+            transition: all 0.15s ease;
+        }
+
+        .guide-sidebar a:hover {
+            color: #dce4f0;
+            background: rgba(255,255,255,0.03);
+            text-decoration: none;
+        }
+
+        .guide-sidebar a.active {
+            color: var(--g-sidebar-active);
+            border-left-color: var(--g-sidebar-active);
+            background: rgba(126, 184, 247, 0.06);
+            font-weight: 500;
+        }
+
+        .guide-sidebar a .toc-num {
+            color: #5a6478;
+            font-weight: 500;
+            margin-right: 0.4em;
+            font-size: 0.78rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ── Main content ── */
+        .guide-content {
+            padding: 2.5rem 3rem 6rem;
+            max-width: 820px;
+            background: var(--g-surface);
+            box-shadow: none;
+        }
+
+        body.integrations-page main {
+            background: none;
+            box-shadow: none;
+            padding: 0;
+            max-width: none;
+        }
+
+        /* ── Sections ── */
+        .guide-content section {
+            margin-bottom: 3.5rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid var(--g-border);
+        }
+
+        .guide-content section:last-child { border-bottom: none; }
+
+        body.integrations-page .guide-content h2 {
+            font-family: 'Fraunces', serif;
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 0;
+            padding-top: 1.5rem;
+            padding-bottom: 0.3rem;
+            border-bottom: none;
+            letter-spacing: -0.01em;
+        }
+
+        body.integrations-page .guide-content h2 .section-num {
+            color: var(--g-section-num);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85em;
+            font-weight: 500;
+            margin-right: 0.3em;
+        }
+
+        body.integrations-page .guide-content h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px dashed var(--g-border);
+        }
+
+        body.integrations-page .guide-content p {
+            font-size: 0.94rem;
+            line-height: 1.75;
+            color: #3a3f4d;
+        }
+
+        body.integrations-page .guide-content ul,
+        body.integrations-page .guide-content ol {
+            font-size: 0.92rem;
+            color: #3a3f4d;
+        }
+
+        body.integrations-page .guide-content li {
+            margin-bottom: 0.45rem;
+            line-height: 1.65;
+        }
+
+        /* ── TL;DR ── */
+        .tldr {
+            background: var(--g-accent-light);
+            border: 1px solid #c8d8f0;
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin: 1rem 0 1.5rem;
+        }
+
+        .tldr-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--g-accent);
+            margin-bottom: 0.35rem;
+        }
+
+        .tldr p {
+            font-size: 0.9rem !important;
+            color: #2a4068 !important;
+            margin: 0 !important;
+            line-height: 1.6 !important;
+        }
+
+        /* ── Callouts ── */
+        body.integrations-page .callout {
+            border-radius: 8px;
+            padding: 0.9rem 1.15rem;
+            margin: 1.25rem 0;
+            font-size: 0.9rem;
+            border-left-width: 4px;
+        }
+
+        body.integrations-page .callout p { margin: 0 !important; font-size: 0.9rem !important; }
+
+        body.integrations-page .callout-info {
+            border-left-color: var(--g-accent);
+            background: var(--g-accent-light);
+        }
+        body.integrations-page .callout-info p { color: #2a4068 !important; }
+
+        body.integrations-page .callout-warning {
+            border-left-color: var(--g-orange);
+            background: var(--g-orange-light);
+        }
+        body.integrations-page .callout-warning p { color: #6a4a10 !important; }
+
+        body.integrations-page .callout-success {
+            border-left-color: #2d8a4e;
+            background: #e9f7ef;
+        }
+        body.integrations-page .callout-success p { color: #1a5c33 !important; }
+
+        body.integrations-page .callout-error {
+            border-left-color: #c0392b;
+            background: #fbe9ea;
+        }
+        body.integrations-page .callout-error p { color: #7a1f1f !important; }
+
+        .callout-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.3rem;
+            opacity: 0.7;
+        }
+
+        /* ── Code ── */
+        body.integrations-page pre {
+            background: var(--g-code-bg);
+            color: #c9d1d9;
+            border: 1px solid #21262d;
+            border-radius: 8px;
+            padding: 1.1rem 1.25rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            line-height: 1.55;
+            overflow-x: auto;
+        }
+
+        body.integrations-page code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.84em;
+            background: #edf1f7;
+            color: #3b5998;
+            padding: 0.15em 0.4em;
+            border-radius: 4px;
+        }
+
+        body.integrations-page pre code {
+            background: none;
+            color: inherit;
+            padding: 0;
+        }
+
+        /* ── Collapsible details ── */
+        details.code-block {
+            margin: 1rem 0;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        details.code-block summary {
+            padding: 0.7rem 1rem;
+            background: #f2f4f8;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--g-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            user-select: none;
+            transition: background 0.15s;
+        }
+
+        details.code-block summary:hover { background: #e8ebf1; }
+
+        details.code-block summary::marker,
+        details.code-block summary::-webkit-details-marker { display: none; }
+
+        details.code-block summary::before {
+            content: '\25B6';
+            font-size: 0.6rem;
+            transition: transform 0.2s;
+            color: var(--g-accent);
+        }
+
+        details.code-block[open] summary::before { transform: rotate(90deg); }
+
+        details.code-block summary .badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 500;
+            padding: 0.15em 0.5em;
+            border-radius: 4px;
+            background: var(--g-accent-light);
+            color: var(--g-accent);
+        }
+
+        details.code-block pre {
+            margin: 0;
+            border: none;
+            border-radius: 0;
+            border-top: 1px solid #21262d;
+        }
+
+        /* ── Tables ── */
+        body.integrations-page table {
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            overflow: hidden;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.87rem;
+        }
+
+        body.integrations-page th {
+            background: #f2f4f8;
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--g-muted);
+            border-bottom: 2px solid var(--g-border);
+        }
+
+        body.integrations-page th, body.integrations-page td {
+            padding: 0.65rem 0.9rem;
+            border: none;
+            border-bottom: 1px solid #edf0f5;
+        }
+
+        body.integrations-page tr:last-child td { border-bottom: none; }
+        body.integrations-page tr:hover td { background: #f8f9fb; }
+
+        /* ── System boundary diagram ── */
+        .boundary-diagram {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            margin: 1.5rem 0;
+            padding: 0;
+        }
+
+        .boundary-row {
+            display: flex;
+            align-items: center;
+            gap: 0;
+        }
+
+        .boundary-indent {
+            width: 28px;
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .boundary-indent .vline {
+            width: 2px;
+            height: 100%;
+            min-height: 52px;
+            background: var(--g-border);
+        }
+
+        .boundary-arrow {
+            color: var(--g-accent);
+            font-size: 1rem;
+            flex-shrink: 0;
+            margin-right: 0.5rem;
+            font-weight: 600;
+        }
+
+        .boundary-box {
+            flex: 1;
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 0.6rem 1rem;
+            margin: 0.25rem 0;
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .boundary-box:hover {
+            border-color: var(--g-accent);
+            box-shadow: 0 2px 10px rgba(59,111,205,0.08);
+        }
+
+        .boundary-name {
+            font-weight: 600;
+            font-size: 0.88rem;
+            color: var(--g-text);
+        }
+
+        .boundary-desc {
+            font-size: 0.78rem;
+            color: var(--g-muted);
+        }
+
+        .boundary-connector {
+            width: 2px;
+            height: 20px;
+            background: var(--g-border);
+            margin-left: 40px;
+            position: relative;
+        }
+
+        .boundary-connector::after {
+            content: '';
+            position: absolute;
+            bottom: -3px;
+            left: -3px;
+            width: 8px;
+            height: 8px;
+            border: 2px solid var(--g-accent);
+            border-top: none;
+            border-left: none;
+            transform: rotate(45deg);
+        }
+
+        /* ── Build-order steps ── */
+        .build-steps {
+            margin: 1.25rem 0;
+        }
+
+        .build-step {
+            display: flex;
+            gap: 1rem;
+            align-items: stretch;
+        }
+
+        .build-track {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 32px;
+            flex-shrink: 0;
+        }
+
+        .build-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--g-accent);
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            z-index: 1;
+        }
+
+        .build-line {
+            width: 2px;
+            flex: 1;
+            background: #d0d7e4;
+        }
+
+        .build-card {
+            flex: 1;
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 0.85rem 1.1rem;
+            margin-bottom: 0.6rem;
+            transition: box-shadow 0.2s;
+        }
+
+        .build-card:hover { box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+
+        .build-card-title {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--g-text);
+            margin-bottom: 0.3rem;
+        }
+
+        .build-card-body {
+            font-size: 0.84rem;
+            color: var(--g-muted);
+            line-height: 1.55;
+        }
+
+        .build-card-body code { font-size: 0.8em; }
+
+        .build-card-validates {
+            font-size: 0.78rem;
+            color: var(--g-accent);
+            margin-top: 0.4rem;
+            padding-top: 0.35rem;
+            border-top: 1px dashed var(--g-border);
+            font-style: italic;
+        }
+
+        /* ── Comparison table (ask this, not that) ── */
+        .comparison-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1rem;
+            margin: 0.75rem 0;
+        }
+
+        .comparison-bad,
+        .comparison-good {
+            border-radius: 8px;
+            padding: 0.8rem 1rem;
+            font-size: 0.87rem;
+            line-height: 1.55;
+        }
+
+        .comparison-bad {
+            background: #fbe9ea;
+            border: 1px solid #f0c1c4;
+            color: #7a1f1f;
+        }
+
+        .comparison-good {
+            background: #e9f7ef;
+            border: 1px solid #b0dfc3;
+            color: #1a5c33;
+        }
+
+        .comparison-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.3rem;
+            opacity: 0.65;
+        }
+
+        /* ── Checklist ── */
+        .checklist-group {
+            margin: 1rem 0 1.5rem;
+        }
+
+        .checklist-group h4 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 0.95rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin: 1.5rem 0 0.5rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px dashed var(--g-border);
+        }
+
+        .checklist-group h4:first-child { margin-top: 0; }
+
+        .checklist {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .checklist li {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            padding: 0.5rem 0.75rem;
+            margin: 0.3rem 0;
+            border-radius: 6px;
+            font-size: 0.88rem;
+            line-height: 1.55;
+            color: #3a3f4d;
+            background: #f8f9fb;
+            border: 1px solid transparent;
+            transition: all 0.15s;
+        }
+
+        .checklist li:hover {
+            background: var(--g-accent-light);
+            border-color: #c8d8f0;
+        }
+
+        .checklist li::before {
+            content: '';
+            width: 16px;
+            height: 16px;
+            border: 2px solid #c0c8d8;
+            border-radius: 4px;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        /* ── Quirks list ── */
+        .quirks-list {
+            list-style: none;
+            padding: 0;
+            margin: 1rem 0;
+        }
+
+        .quirks-list li {
+            display: flex;
+            align-items: flex-start;
+            gap: 0.6rem;
+            padding: 0.55rem 0;
+            font-size: 0.88rem;
+            line-height: 1.6;
+            color: #3a3f4d;
+            border-bottom: 1px solid #f2f4f8;
+        }
+
+        .quirks-list li:last-child { border-bottom: none; }
+
+        .quirk-icon {
+            flex-shrink: 0;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            background: #fff3cd;
+            color: #856404;
+            font-size: 0.7rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 1px;
+        }
+
+        /* ── State machine mini ── */
+        .state-chain {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            margin: 1rem 0;
+            flex-wrap: wrap;
+        }
+
+        .state-node {
+            padding: 0.4rem 0.8rem;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.76rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .state-node.s-completed { background: #cce5ff; color: #004085; }
+        .state-node.s-served { background: #d4edda; color: #155724; }
+        .state-node.s-attempted { background: #fff3cd; color: #856404; }
+        .state-node.s-assigned { background: #d1ecf1; color: #0c5460; }
+        .state-node.s-received { background: #e2e3e5; color: #383d41; }
+
+        .state-gt {
+            font-size: 1.1rem;
+            color: #c0c8d8;
+            padding: 0 0.4rem;
+            font-weight: 300;
+        }
+
+        /* ── Back to top ── */
+        .back-to-top {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--g-sidebar);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+
+        .back-to-top.visible { opacity: 1; transform: translateY(0); }
+        .back-to-top:hover { background: var(--g-accent); }
+        .back-to-top svg { width: 18px; height: 18px; }
+
+        /* ── Footer ── */
+        body.integrations-page footer {
+            position: static;
+            background: var(--g-sidebar);
+            text-align: center;
+            padding: 1.5rem;
+            font-size: 0.82rem;
+            color: var(--g-sidebar-text);
+        }
+
+        /* ── Blockquote ── */
+        body.integrations-page blockquote {
+            border-left: 3px solid var(--g-accent);
+            background: var(--g-accent-light);
+            padding: 0.8rem 1rem;
+            border-radius: 0 6px 6px 0;
+            margin: 1rem 0;
+            font-style: normal;
+            color: #2a4068;
+            font-size: 0.88rem;
+        }
+
+        body.integrations-page blockquote p { color: #2a4068 !important; font-size: 0.88rem !important; }
+
+        /* ── Responsive ── */
+        @media (max-width: 900px) {
+            .guide-layout { grid-template-columns: 1fr; }
+            .guide-sidebar { display: none; }
+            .guide-content { padding: 1.5rem; }
+            body.integrations-page header h1 { font-size: 1.5rem; }
+            .comparison-row { grid-template-columns: 1fr; }
+        }
+
+        .guide-content section[id] { scroll-margin-top: 1rem; }
+
+        /* ── Key-insight pill ── */
+        .key-insight {
+            background: linear-gradient(135deg, #141926 0%, #253352 100%);
+            color: #dce4f0;
+            border-radius: 10px;
+            padding: 1.1rem 1.35rem;
+            margin: 1.25rem 0;
+            font-size: 0.9rem;
+            line-height: 1.65;
+            border-left: 4px solid var(--g-sidebar-active);
+        }
+
+        .key-insight strong {
+            color: var(--g-sidebar-active);
+        }
+
+        .key-insight code {
+            background: rgba(126,184,247,0.15);
+            color: var(--g-sidebar-active);
+        }
+    </style>
+</head>
+<body class="integrations-page">
+
+    <header>
+        <div class="header-inner">
+            <p class="breadcrumb"><a href="index.html">Home</a> / Backend Integrations Guide</p>
+            <h1>Approaching Backend Integrations Without Documentation</h1>
+            <p class="subtitle">A practical guide for navigating ambiguity when building features that depend on external APIs, incomplete frontends, and undocumented vendor systems.</p>
+            <div class="header-tags">
+                <span class="header-tag">Methodology</span>
+                <span class="header-tag">Integration Patterns</span>
+                <span class="header-tag">Vendor APIs</span>
+                <span class="header-tag">Debugging</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="guide-layout">
+
+            <!-- ── Sidebar ── -->
+            <aside class="guide-sidebar">
+                <div class="toc-label">On This Page</div>
+                <a href="#1-the-problem"><span class="toc-num">01</span> The Problem</a>
+                <a href="#2-map-boundaries"><span class="toc-num">02</span> Map the Boundaries</a>
+                <a href="#3-explore-empirically"><span class="toc-num">03</span> Explore the API Empirically</a>
+                <a href="#4-ask-right-questions"><span class="toc-num">04</span> Ask the Right Questions</a>
+                <a href="#5-build-incrementally"><span class="toc-num">05</span> Build Incrementally</a>
+                <a href="#6-case-study"><span class="toc-num">06</span> NWL Case Study</a>
+                <a href="#7-checklist"><span class="toc-num">07</span> Checklist</a>
+            </aside>
+
+            <!-- ── Content ── -->
+            <div class="guide-content">
+
+                <!-- ═══ 1. The Problem ═══ -->
+                <section id="1-the-problem">
+                    <h2><span class="section-num">01</span> The Problem</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Integration work almost never starts with clear docs. You're working with incomplete frontends, undocumented APIs, and hidden dependencies. The skill is knowing <strong>what to ask</strong> and <strong>in what order</strong>.</p>
+                    </div>
+
+                    <p>You're dropped into a system where:</p>
+                    <ul>
+                        <li>The <strong>frontend exists but is incomplete</strong> &mdash; you can see <em>what</em> data is expected but not <em>why</em></li>
+                        <li>The <strong>external API has no documentation</strong> you can trust &mdash; you have to discover behavior empirically</li>
+                        <li>There's a <strong>hidden dependency</strong> (a fulfillment system, a third-party workflow, a manual process) that affects <em>when</em> data becomes available</li>
+                    </ul>
+
+                    <div class="key-insight">
+                        This is the <strong>normal state</strong> of most integration work. The skill isn't knowing the answers upfront &mdash; it's knowing what to ask and in what order.
+                    </div>
+                </section>
+
+                <!-- ═══ 2. Map Boundaries ═══ -->
+                <section id="2-map-boundaries">
+                    <h2><span class="section-num">02</span> Phase 1: Map the Boundaries Before Writing Code</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Before any code, answer three questions: (1) What are the systems and who owns the data? (2) What identifiers connect them? (3) When does each piece of data <em>become</em> available? These save more time than any amount of coding.</p>
+                    </div>
+
+                    <h3>Question 1: "What are the systems, and who owns the data at each step?"</h3>
+                    <p>Draw the boxes and arrows. Identify every system involved and what each one is responsible for.</p>
+
+                    <div class="callout callout-warning">
+                        <div class="callout-label">Why this matters</div>
+                        <p>Bugs in integration work are often "I'm calling the right endpoint but getting empty data." The answer is usually "that data doesn't exist yet in that system." If you don't know which system creates a piece of data, you can't reason about why it's missing.</p>
+                    </div>
+
+                    <p><strong>How to do it:</strong></p>
+                    <ul>
+                        <li>List every system the feature touches (your API, vendor APIs, databases, queues, external platforms)</li>
+                        <li>For each system, write one sentence: "This system is responsible for ___"</li>
+                        <li>Draw the flow: which system calls which, and in what direction does data travel</li>
+                    </ul>
+
+                    <p><strong>Example from NWL:</strong></p>
+
+                    <div class="boundary-diagram">
+                        <div class="boundary-row">
+                            <div class="boundary-box">
+                                <div class="boundary-name">Clio</div>
+                                <div class="boundary-desc">User input &mdash; iframe</div>
+                            </div>
+                        </div>
+                        <div class="boundary-connector"></div>
+                        <div class="boundary-row">
+                            <div class="boundary-box" style="border-color: var(--g-accent);">
+                                <div class="boundary-name">NWL API</div>
+                                <div class="boundary-desc">Our logic &mdash; validation, orchestration, persistence</div>
+                            </div>
+                        </div>
+                        <div class="boundary-connector"></div>
+                        <div class="boundary-row">
+                            <div class="boundary-box">
+                                <div class="boundary-name">TriStar API</div>
+                                <div class="boundary-desc">Vendor &mdash; accepts orders, returns statuses</div>
+                            </div>
+                        </div>
+                        <div class="boundary-connector"></div>
+                        <div class="boundary-row">
+                            <div class="boundary-box">
+                                <div class="boundary-name">WinServe+</div>
+                                <div class="boundary-desc">Fulfillment &mdash; dispatches process servers, creates lifecycle data</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p>Each arrow is a potential failure point. Each system has its own identifiers, its own timing, and its own data format.</p>
+
+                    <h3>Question 2: "What identifiers connect the systems?"</h3>
+                    <p>Every integration has an <strong>identifier chain</strong> &mdash; the sequence of IDs that link records across systems. If you don't know this chain, you'll waste hours debugging queries that use the wrong ID type.</p>
+                    <ol>
+                        <li>For each system boundary (arrow in your diagram), identify: "What ID do I send, and what ID do I get back?"</li>
+                        <li>Trace a single order through every system and write down every ID it acquires</li>
+                    </ol>
+
+                    <p><strong>Example from NWL:</strong></p>
+                    <table>
+                        <thead>
+                            <tr><th>System</th><th>Identifier</th><th>Example</th><th>When assigned</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Our DB</td><td>Order GUID</td><td><code>a1b2c3d4-...</code></td><td>At creation</td></tr>
+                            <tr><td>Our DB</td><td>Envelope GUID</td><td><code>e5f6g7h8-...</code></td><td>At creation</td></tr>
+                            <tr><td>TriStar</td><td>Job number</td><td><code>12345</code></td><td>At submission</td></tr>
+                            <tr><td>WinServe+</td><td>Work order ID</td><td><code>LA758308</code></td><td>When imported</td></tr>
+                            <tr><td>TriStar</td><td>File number</td><td><code>NWL-2026-0042</code></td><td>At submission</td></tr>
+                        </tbody>
+                    </table>
+
+                    <div class="key-insight">
+                        The critical insight: the <strong>work order ID</strong> doesn't exist at submission time. If you try to call lifecycle endpoints with just the job number, you'll get nothing. You need to poll for the work order ID first.
+                    </div>
+
+                    <h3>Question 3: "What is the data's lifecycle &mdash; when does it <em>become</em> available?"</h3>
+                    <p>This is the question most developers skip. They assume data exists if an endpoint exists. In reality, data in integration systems is created by real-world events that happen on their own timeline.</p>
+                    <ol>
+                        <li>For each piece of data you need to display or process, ask: "What real-world event causes this data to be created?"</li>
+                        <li>Then order those events chronologically.</li>
+                    </ol>
+
+                    <p><strong>Example from NWL:</strong></p>
+                    <table>
+                        <thead><tr><th>Data</th><th>Created when</th><th>Delay after submission</th></tr></thead>
+                        <tbody>
+                            <tr><td>TriStar job number</td><td>Order accepted by TriStar</td><td>Seconds</td></tr>
+                            <tr><td>Work order ID</td><td>Order imported into WinServe+</td><td>Minutes to hours</td></tr>
+                            <tr><td>Milestone/assignment</td><td>Dispatcher assigns a process server</td><td>Hours to days</td></tr>
+                            <tr><td>Diligence entries</td><td>Server attempts service</td><td>Days</td></tr>
+                            <tr><td>Proof of service</td><td>Server successfully serves</td><td>Days to weeks</td></tr>
+                            <tr><td>Invoice</td><td>Service confirmed and billed</td><td>Days to weeks</td></tr>
+                            <tr><td>Proof PDF</td><td>Filed and uploaded</td><td>Days to weeks</td></tr>
+                        </tbody>
+                    </table>
+
+                    <div class="callout callout-error">
+                        <div class="callout-label">Practical impact</div>
+                        <p>Your code must handle every cell in the "Delay" column gracefully. Don't build UI that crashes when proof of service is null. Don't write polling logic that gives up after 5 minutes because the work order ID isn't available yet.</p>
+                    </div>
+                </section>
+
+                <!-- ═══ 3. Explore Empirically ═══ -->
+                <section id="3-explore-empirically">
+                    <h2><span class="section-num">03</span> Phase 2: Explore the API Empirically</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Without docs, treat the API as a black box. Find a completed order (maximum data shape), call every endpoint, record the raw responses, test at every lifecycle stage, and document every quirk.</p>
+                    </div>
+
+                    <p>Without documentation, treat the API like a black box and probe it systematically.</p>
+
+                    <h3>Step 1: Find a completed order and work backwards</h3>
+                    <p>This is the single biggest time-saver. Find an order in the database that has reached the final state (<code>completed</code>). It has all the data you'll ever see. Use its identifiers to call every endpoint and record what comes back.</p>
+
+                    <div class="callout callout-success">
+                        <div class="callout-label">Why completed first?</div>
+                        <p>A completed order gives you the <em>maximum</em> data shape. You see every field populated, every nested object filled in. This is your ground truth for what the API <em>can</em> return.</p>
+                    </div>
+
+                    <details class="code-block">
+                        <summary>Find a completed order <span class="badge">SQL</span></summary>
+                        <pre><code># Find a completed order in your database
+SELECT "ExternalJobId", "ReferenceNumber", "Status", "LifecycleDataJson"
+FROM "Orders"
+WHERE "Status" = 'completed'
+LIMIT 1;</code></pre>
+                    </details>
+
+                    <h3>Step 2: Record the actual responses</h3>
+                    <p>For each endpoint, capture the raw JSON response. Don't just read the code &mdash; the code tells you what the developer <em>expected</em>, but the response tells you what actually comes back.</p>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">What to look for</div>
+                        <p>Pay close attention to these five categories &mdash; they are where integration bugs hide:</p>
+                    </div>
+
+                    <ul>
+                        <li><strong>Field names:</strong> Do they match the code's model? (Spoiler: sometimes they don't &mdash; TriStar has <code>diligenceTimeForDislay</code>, a typo that the model must accommodate)</li>
+                        <li><strong>Data formats:</strong> Are dates ISO 8601? Are numbers strings or integers? Are booleans <code>true</code>/<code>false</code> or <code>1</code>/<code>0</code>?</li>
+                        <li><strong>Null vs. empty vs. placeholder:</strong> Does "no data" mean <code>null</code>, <code>""</code>, <code>"&nbsp;&nbsp;&nbsp;&nbsp;"</code> (spaces), or a placeholder like <code>"0001-01-01T00:00:00"</code>?</li>
+                        <li><strong>Response wrappers:</strong> Is the response <code>{ "value": [...] }</code> or a bare array <code>[...]</code>? Is it consistent across endpoints? (Often it isn't.)</li>
+                        <li><strong>Trailing whitespace:</strong> Some APIs return <code>"Los Angeles&nbsp;&nbsp;&nbsp;&nbsp;"</code> instead of <code>"Los Angeles"</code>. If you do string comparisons without trimming, nothing will match.</li>
+                    </ul>
+
+                    <h3>Step 3: Test at each lifecycle stage</h3>
+                    <p>Call the same endpoints for orders in different states:</p>
+                    <table>
+                        <thead><tr><th>Order state</th><th>What you'll learn</th></tr></thead>
+                        <tbody>
+                            <tr><td>Just submitted (no work order yet)</td><td>Which endpoints return 404 vs. empty data</td></tr>
+                            <tr><td>Assigned (has work order, no attempts)</td><td>What "no lifecycle data" looks like</td></tr>
+                            <tr><td>Attempted (has diligence entries)</td><td>What diligence entries look like; how to distinguish manual vs. auto-generated</td></tr>
+                            <tr><td>Served (has proof of service)</td><td>What proof data looks like; date/time format</td></tr>
+                            <tr><td>Completed</td><td>The full data shape &mdash; everything populated</td></tr>
+                        </tbody>
+                    </table>
+
+                    <h3>Step 4: Document the quirks</h3>
+                    <p>Create a simple list of every non-obvious behavior you discover. These are the things that will bite you (or the next developer) later:</p>
+
+                    <ul class="quirks-list">
+                        <li><span class="quirk-icon">!</span> All TriStar string fields have trailing whitespace &mdash; must trim</li>
+                        <li><span class="quirk-icon">!</span> <code>serveTime</code> uses <code>1901-01-01</code> as date placeholder &mdash; extract time only</li>
+                        <li><span class="quirk-icon">!</span> <code>serveDate</code> of <code>0001-01-01</code> means "not served" &mdash; treat as null</li>
+                        <li><span class="quirk-icon">!</span> <code>diligenceTimeForDislay</code> is misspelled in the API (missing 'p')</li>
+                        <li><span class="quirk-icon">!</span> <code>ProcessPDF/Search</code> returns a bare array, not <code>{ "value": [] }</code></li>
+                        <li><span class="quirk-icon">!</span> <code>ProcessPDF/Get</code> may return <code>"not found"</code> as the base64 string</li>
+                        <li><span class="quirk-icon">!</span> Work order ID may be <code>"not imported in WinServe Plus"</code> &mdash; retry later</li>
+                    </ul>
+                </section>
+
+                <!-- ═══ 4. Ask the Right Questions ═══ -->
+                <section id="4-ask-right-questions">
+                    <h2><span class="section-num">04</span> Phase 3: Ask the Right Questions</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>When blocked, the quality of your question determines how fast you get unblocked. Use the pattern: <strong>Scenario + Data Point + Decision</strong>. Name the specific field, describe what you got, and frame it as a choice you need to make.</p>
+                    </div>
+
+                    <p>When you're blocked, the quality of your question determines how fast you get unblocked.</p>
+
+                    <h3>The pattern: Scenario + Data Point + Decision</h3>
+
+                    <div class="comparison-row">
+                        <div class="comparison-bad">
+                            <div class="comparison-label">Instead of asking</div>
+                            "How does this work?"
+                        </div>
+                        <div class="comparison-good">
+                            <div class="comparison-label">Ask this</div>
+                            "When a user submits an order with 2 servees, what happens to each servee in TriStar &mdash; do they get separate job numbers or share one?"
+                        </div>
+                    </div>
+
+                    <div class="comparison-row">
+                        <div class="comparison-bad">
+                            <div class="comparison-label">Instead of asking</div>
+                            "Why is this field null?"
+                        </div>
+                        <div class="comparison-good">
+                            <div class="comparison-label">Ask this</div>
+                            "At what point in the WinServe+ workflow does the <code>mannerOfServiceCode</code> field get populated? Is it when the server is dispatched, or after the serve attempt?"
+                        </div>
+                    </div>
+
+                    <div class="comparison-row">
+                        <div class="comparison-bad">
+                            <div class="comparison-label">Instead of asking</div>
+                            "What should the status be?"
+                        </div>
+                        <div class="comparison-good">
+                            <div class="comparison-label">Ask this</div>
+                            "If an order has 3 diligence entries and a proof of service, but TriStar still says 'in progress', which source should I trust for the display status?"
+                        </div>
+                    </div>
+
+                    <div class="comparison-row">
+                        <div class="comparison-bad">
+                            <div class="comparison-label">Instead of asking</div>
+                            "Is this a bug?"
+                        </div>
+                        <div class="comparison-good">
+                            <div class="comparison-label">Ask this</div>
+                            "I'm getting an empty array from <code>/Diligence/Get/LA758308</code>. Is that because (a) there are genuinely no attempts yet, (b) the work order ID is wrong, or (c) the endpoint requires a different auth scope?"
+                        </div>
+                    </div>
+
+                    <h3>Questions to ask before starting any integration</h3>
+                    <ol>
+                        <li><strong>"What does the happy path look like end to end?"</strong> &mdash; Get someone to walk you through one complete order, from submission to completion. Take notes on every system transition.</li>
+                        <li><strong>"What are the timing dependencies?"</strong> &mdash; "After I submit to TriStar, how long before the work order ID is available? Hours? Days? Is it guaranteed?"</li>
+                        <li><strong>"What does failure look like?"</strong> &mdash; "If TriStar is down, what happens to the order? Do we retry? Queue it? Show an error?"</li>
+                        <li><strong>"Is there test data I can use?"</strong> &mdash; "Is there a sandbox/mock API? Are there known order IDs I can query to see real responses?"</li>
+                        <li><strong>"Who do I contact when the vendor API behaves unexpectedly?"</strong> &mdash; Know this before you need it.</li>
+                    </ol>
+                </section>
+
+                <!-- ═══ 5. Build Incrementally ═══ -->
+                <section id="5-build-incrementally">
+                    <h2><span class="section-num">05</span> Phase 4: Build Incrementally</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Build in order of complexity: submission &rarr; polling &rarr; lifecycle &rarr; background job &rarr; frontend. Each step validates the layer below it. Decide error boundaries early &mdash; one failure should never block another order's updates.</p>
+                    </div>
+
+                    <p>Don't try to implement the whole flow at once. Build in order of complexity, validating each layer before adding the next.</p>
+
+                    <h3>Build order</h3>
+
+                    <div class="build-steps">
+                        <div class="build-step">
+                            <div class="build-track"><div class="build-num">1</div><div class="build-line"></div></div>
+                            <div class="build-card">
+                                <div class="build-card-title">Submission</div>
+                                <div class="build-card-body">Can I get an order into the vendor and get an ID back?</div>
+                                <div class="build-card-validates">Validates: auth, request mapping, basic connectivity</div>
+                            </div>
+                        </div>
+                        <div class="build-step">
+                            <div class="build-track"><div class="build-num">2</div><div class="build-line"></div></div>
+                            <div class="build-card">
+                                <div class="build-card-title">Status polling</div>
+                                <div class="build-card-body">Can I retrieve the status of that order later?</div>
+                                <div class="build-card-validates">Validates: identifier chain, session management, response parsing</div>
+                            </div>
+                        </div>
+                        <div class="build-step">
+                            <div class="build-track"><div class="build-num">3</div><div class="build-line"></div></div>
+                            <div class="build-card">
+                                <div class="build-card-title">Lifecycle data</div>
+                                <div class="build-card-body">Can I fetch detailed data (attempts, proof, invoice)?</div>
+                                <div class="build-card-validates">Validates: per-endpoint quirks, data mapping, null handling</div>
+                            </div>
+                        </div>
+                        <div class="build-step">
+                            <div class="build-track"><div class="build-num">4</div><div class="build-line"></div></div>
+                            <div class="build-card">
+                                <div class="build-card-title">Background job</div>
+                                <div class="build-card-body">Can I do all of the above automatically on a schedule?</div>
+                                <div class="build-card-validates">Validates: error boundaries, concurrency, idempotency</div>
+                            </div>
+                        </div>
+                        <div class="build-step">
+                            <div class="build-track"><div class="build-num">5</div></div>
+                            <div class="build-card">
+                                <div class="build-card-title">Frontend</div>
+                                <div class="build-card-body">Can I display all of this in the UI?</div>
+                                <div class="build-card-validates">Validates: data shapes at each state, loading/empty states</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="callout callout-success">
+                        <div class="callout-label">Why this order?</div>
+                        <p>Each step validates the layer below it. If submission doesn't work, there's no point building polling. If polling doesn't parse responses correctly, lifecycle data will be wrong. If you build the frontend first, you'll design for data shapes that don't match reality.</p>
+                    </div>
+
+                    <h3>Error boundaries: decide early where failures are contained</h3>
+                    <p>In any polling/integration system, failures are inevitable. Decide upfront:</p>
+                    <ul>
+                        <li><strong>If one API call fails, should it block the others?</strong> (Usually no &mdash; wrap each in try-catch)</li>
+                        <li><strong>If the vendor is down, should the whole job fail?</strong> (Usually no &mdash; log and retry next cycle)</li>
+                        <li><strong>If data is malformed, should you throw or use a default?</strong> (Depends on the field &mdash; critical fields throw, display fields default)</li>
+                    </ul>
+
+                    <div class="key-insight">
+                        The principle: <strong>a failure in one order should never block another order's updates.</strong>
+                    </div>
+                </section>
+
+                <!-- ═══ 6. Case Study ═══ -->
+                <section id="6-case-study">
+                    <h2><span class="section-num">06</span> Applying This to NWL: Process Service as a Case Study</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>NWL's process service feature is a textbook integration: multi-system pipeline, deferred identifiers, and a vendor status field that doesn't match reality. The solution: build your own state machine from raw signals instead of trusting the vendor's status string.</p>
+                    </div>
+
+                    <h3>The boundary map</h3>
+
+                    <details class="code-block">
+                        <summary>Submission flow <span class="badge">Flow</span></summary>
+                        <pre><code>Clio (iframe)
+  → Frontend (React, ProcessServeForm)
+    → POST /api/orders (NWL API)
+      → OrderOrchestrator.ProcessOrderAsync()
+        → TristarGateway.SubmitOrderAsync()
+          → POST /ProcessOrder/Create (TriStar)
+            → WinServe+ imports the order (async, minutes-hours)</code></pre>
+                    </details>
+
+                    <details class="code-block">
+                        <summary>Polling flow (every minute) <span class="badge">Flow</span></summary>
+                        <pre><code>Hangfire job
+  → OrderOrchestrator.PollAndUpdateOrderStatusesAsync()
+    → For each incomplete envelope:
+      → Resolve credentials (once per envelope)
+      → Fetch work order IDs (if missing)
+      → CHECK #1: Generic updates (notes, PDFs) — all order types
+      → CHECK #2: Lifecycle data (diligence, proof, invoice) — process service only
+      → Recompute envelope status</code></pre>
+                    </details>
+
+                    <h3>The identifier chain</h3>
+
+                    <div class="build-steps">
+                        <div class="build-step">
+                            <div class="build-track"><div class="build-num" style="background:#5f6b80;">1</div><div class="build-line"></div></div>
+                            <div class="build-card">
+                                <div class="build-card-title">Our GUID</div>
+                                <div class="build-card-body">Created at submission in our database</div>
+                            </div>
+                        </div>
+                        <div class="build-step">
+                            <div class="build-track"><div class="build-num" style="background:#5f6b80;">2</div><div class="build-line"></div></div>
+                            <div class="build-card">
+                                <div class="build-card-title">TriStar job number</div>
+                                <div class="build-card-body">Returned by <code>ProcessOrder/Create</code></div>
+                            </div>
+                        </div>
+                        <div class="build-step">
+                            <div class="build-track"><div class="build-num" style="background:#5f6b80;">3</div></div>
+                            <div class="build-card">
+                                <div class="build-card-title">WinServe+ work order ID</div>
+                                <div class="build-card-body">Returned by <code>WinServeWorkOrder/Get</code>, eventually</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p>Stored as composite: <code>ExternalJobId = "12345|LA758308"</code></p>
+
+                    <h3>The key design decision: two-check polling</h3>
+
+                    <div class="callout callout-warning">
+                        <div class="callout-label">The problem</div>
+                        <p>TriStar's status field ("In Progress") doesn't capture the nuance of process service. An order can be attempted 3 times, have a proof of service filed, and still say "In Progress."</p>
+                    </div>
+
+                    <p><strong>The solution:</strong> The polling loop runs two checks:</p>
+                    <ul>
+                        <li><strong>Check #1 (generic):</strong> fetches notes and PDFs, <strong>skips status</strong> for process service</li>
+                        <li><strong>Check #2 (lifecycle):</strong> fetches diligence + proof of service + invoice, <strong>computes</strong> status from these signals</li>
+                    </ul>
+
+                    <div class="key-insight">
+                        <strong>The lesson:</strong> When the vendor's data model doesn't match your needs, don't force it. Build your own state machine from the raw signals.
+                    </div>
+
+                    <h3>The lifecycle state machine</h3>
+
+                    <div class="state-chain">
+                        <div class="state-node s-completed">completed</div>
+                        <span class="state-gt">&gt;</span>
+                        <div class="state-node s-served">served</div>
+                        <span class="state-gt">&gt;</span>
+                        <div class="state-node s-attempted">attempted</div>
+                        <span class="state-gt">&gt;</span>
+                        <div class="state-node s-assigned">assigned</div>
+                        <span class="state-gt">&gt;</span>
+                        <div class="state-node s-received">received</div>
+                    </div>
+
+                    <p>Priority order matters: a served order always has attempt entries, but "served" is the correct state because the later signal takes precedence.</p>
+                </section>
+
+                <!-- ═══ 7. Checklist ═══ -->
+                <section id="7-checklist">
+                    <h2><span class="section-num">07</span> Checklist</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>A printable checklist covering all four phases: before writing code, before asking for help, while building, and before shipping.</p>
+                    </div>
+
+                    <div class="checklist-group">
+                        <h4>Before writing code</h4>
+                        <ul class="checklist">
+                            <li>Drew the system boundary diagram (boxes and arrows)</li>
+                            <li>Identified the identifier chain across all systems</li>
+                            <li>Listed every piece of data I need and when it becomes available</li>
+                            <li>Found a completed/final-state record to use as ground truth</li>
+                            <li>Called every relevant endpoint with real data and recorded responses</li>
+                            <li>Documented API quirks (formatting, nulls, placeholders, typos)</li>
+                        </ul>
+
+                        <h4>Before asking for help</h4>
+                        <ul class="checklist">
+                            <li>My question names a specific scenario (not "how does X work")</li>
+                            <li>My question names the specific data point or field I'm confused about</li>
+                            <li>My question is framed as a decision I need to make (not open-ended)</li>
+                            <li>I've already tried calling the endpoint myself and can describe what I got</li>
+                        </ul>
+
+                        <h4>While building</h4>
+                        <ul class="checklist">
+                            <li>Building in order: submission &rarr; polling &rarr; lifecycle &rarr; background job &rarr; frontend</li>
+                            <li>Each layer is validated before building the next</li>
+                            <li>Error boundaries are explicit: one failure doesn't cascade</li>
+                            <li>Handling null/empty/placeholder data at every lifecycle stage</li>
+                            <li>Trimming strings from the vendor API</li>
+                            <li>Not assuming data exists just because an endpoint exists</li>
+                        </ul>
+
+                        <h4>Before shipping</h4>
+                        <ul class="checklist">
+                            <li>Tested with orders at every lifecycle stage (not just completed)</li>
+                            <li>Tested with vendor API returning errors/timeouts</li>
+                            <li>Tested with missing data (no work order yet, no proof yet, no invoice yet)</li>
+                            <li>Frontend gracefully handles every null/empty state</li>
+                        </ul>
+                    </div>
+                </section>
+
+            </div><!-- /guide-content -->
+        </div><!-- /guide-layout -->
+    </main>
+
+    <!-- Back to top -->
+    <button class="back-to-top" id="backToTop" aria-label="Back to top" title="Back to top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+    </button>
+
+    <footer>
+        <p>&copy; 2026 Nationwide Learning Site</p>
+    </footer>
+
+    <script>
+        // ── Sidebar active state ──
+        (function() {
+            var links = document.querySelectorAll('.guide-sidebar a');
+            var sections = [];
+            links.forEach(function(link) {
+                var id = link.getAttribute('href').replace('#', '');
+                var el = document.getElementById(id);
+                if (el) sections.push({ el: el, link: link });
+            });
+
+            function updateActive() {
+                var scrollTop = window.scrollY + 80;
+                var current = null;
+                for (var i = sections.length - 1; i >= 0; i--) {
+                    if (sections[i].el.offsetTop <= scrollTop) {
+                        current = sections[i];
+                        break;
+                    }
+                }
+                links.forEach(function(l) { l.classList.remove('active'); });
+                if (current) current.link.classList.add('active');
+            }
+
+            window.addEventListener('scroll', updateActive, { passive: true });
+            updateActive();
+        })();
+
+        // ── Back to top ──
+        (function() {
+            var btn = document.getElementById('backToTop');
+            window.addEventListener('scroll', function() {
+                btn.classList.toggle('visible', window.scrollY > 400);
+            }, { passive: true });
+            btn.addEventListener('click', function() {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        })();
+
+        // ── Smooth scroll for TOC links ──
+        document.querySelectorAll('.guide-sidebar a').forEach(function(link) {
+            link.addEventListener('click', function(e) {
+                var target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    e.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,2562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Process Service: End-to-End Implementation Guide - Nationwide Learning Site</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        /* ── Page-scoped overrides ── */
+        :root {
+            --g-sidebar: #1a1f36;
+            --g-sidebar-text: #a8b2c1;
+            --g-sidebar-active: #f0c674;
+            --g-bg: #faf9f7;
+            --g-surface: #ffffff;
+            --g-text: #2c2c2c;
+            --g-muted: #6b7280;
+            --g-accent: #c4841d;
+            --g-accent-light: #fef3e2;
+            --g-teal: #2d7d7b;
+            --g-teal-light: #e6f5f4;
+            --g-border: #e5e2dd;
+            --g-code-bg: #0f1219;
+            --g-section-num: #c4841d;
+        }
+
+        body.guide-page {
+            font-family: 'Outfit', sans-serif;
+            background: var(--g-bg);
+            color: var(--g-text);
+            margin: 0;
+            padding: 0;
+            line-height: 1.7;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body.guide-page header {
+            background: linear-gradient(135deg, #1a1f36 0%, #2a2f46 100%);
+            color: #fff;
+            padding: 2.5rem 2rem 2rem;
+            text-align: left;
+            border-bottom: 3px solid var(--g-accent);
+        }
+
+        body.guide-page header .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        body.guide-page header h1 {
+            font-family: 'Fraunces', serif;
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #fff;
+            border: none;
+            margin: 0 0 0.5rem;
+            padding: 0;
+            letter-spacing: -0.02em;
+        }
+
+        body.guide-page header .subtitle {
+            color: var(--g-sidebar-text);
+            font-size: 1.05rem;
+            font-weight: 300;
+            margin: 0 0 1rem;
+        }
+
+        body.guide-page header .breadcrumb {
+            font-size: 0.85rem;
+            color: var(--g-sidebar-text);
+        }
+
+        body.guide-page header .breadcrumb a {
+            color: var(--g-sidebar-active);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        body.guide-page header .breadcrumb a:hover {
+            border-bottom-color: var(--g-sidebar-active);
+        }
+
+        /* ── Layout: sidebar + content ── */
+        .guide-layout {
+            display: grid;
+            grid-template-columns: 260px 1fr;
+            max-width: 1400px;
+            margin: 0 auto;
+            min-height: calc(100vh - 120px);
+        }
+
+        /* ── Sidebar ── */
+        .guide-sidebar {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            background: var(--g-sidebar);
+            padding: 1.5rem 0;
+            border-right: 1px solid #2a2f46;
+            scrollbar-width: thin;
+            scrollbar-color: #3a3f56 transparent;
+        }
+
+        .guide-sidebar::-webkit-scrollbar { width: 4px; }
+        .guide-sidebar::-webkit-scrollbar-thumb { background: #3a3f56; border-radius: 4px; }
+
+        .guide-sidebar .toc-label {
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: #6b7280;
+            padding: 0 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .guide-sidebar a {
+            display: block;
+            padding: 0.45rem 1.25rem;
+            color: var(--g-sidebar-text);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 400;
+            line-height: 1.4;
+            border-left: 3px solid transparent;
+            transition: all 0.15s ease;
+        }
+
+        .guide-sidebar a:hover {
+            color: #fff;
+            background: rgba(255,255,255,0.04);
+            text-decoration: none;
+        }
+
+        .guide-sidebar a.active {
+            color: var(--g-sidebar-active);
+            border-left-color: var(--g-sidebar-active);
+            background: rgba(240, 198, 116, 0.06);
+            font-weight: 500;
+        }
+
+        .guide-sidebar a .toc-num {
+            color: #6b7280;
+            font-weight: 500;
+            margin-right: 0.4em;
+            font-size: 0.78rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* ── Main content ── */
+        .guide-content {
+            padding: 2.5rem 3rem 6rem;
+            max-width: 850px;
+            background: var(--g-surface);
+            box-shadow: none;
+        }
+
+        body.guide-page main {
+            background: none;
+            box-shadow: none;
+            padding: 0;
+            max-width: none;
+        }
+
+        /* ── Section styling ── */
+        .guide-content section {
+            margin-bottom: 3.5rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid var(--g-border);
+        }
+
+        .guide-content section:last-child {
+            border-bottom: none;
+        }
+
+        body.guide-page .guide-content h2 {
+            font-family: 'Fraunces', serif;
+            font-size: 1.7rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 0;
+            padding-top: 1.5rem;
+            padding-bottom: 0.3rem;
+            border-bottom: none;
+            letter-spacing: -0.01em;
+        }
+
+        body.guide-page .guide-content h2 .section-num {
+            color: var(--g-section-num);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85em;
+            font-weight: 500;
+            margin-right: 0.3em;
+        }
+
+        body.guide-page .guide-content h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.15rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px dashed var(--g-border);
+        }
+
+        body.guide-page .guide-content h4 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.02rem;
+            font-weight: 600;
+            color: var(--g-muted);
+            margin-top: 1.75rem;
+            margin-bottom: 0.5rem;
+        }
+
+        body.guide-page .guide-content p {
+            font-size: 0.95rem;
+            line-height: 1.75;
+            color: #3d3d3d;
+        }
+
+        /* ── TL;DR cards ── */
+        .tldr {
+            background: var(--g-accent-light);
+            border: 1px solid #f0dbb8;
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin: 1rem 0 1.5rem;
+        }
+
+        .tldr-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--g-accent);
+            margin-bottom: 0.35rem;
+        }
+
+        .tldr p {
+            font-size: 0.9rem !important;
+            color: #5a4a2a !important;
+            margin: 0 !important;
+            line-height: 1.6 !important;
+        }
+
+        /* ── Callout boxes ── */
+        body.guide-page .callout {
+            border-radius: 8px;
+            padding: 0.9rem 1.15rem;
+            margin: 1.25rem 0;
+            font-size: 0.9rem;
+            border-left-width: 4px;
+        }
+
+        body.guide-page .callout p { margin: 0 !important; font-size: 0.9rem !important; }
+
+        body.guide-page .callout-info {
+            border-left-color: var(--g-teal);
+            background: var(--g-teal-light);
+        }
+
+        body.guide-page .callout-info p { color: #1a5a58 !important; }
+
+        body.guide-page .callout-warning {
+            border-left-color: #e6a817;
+            background: #fef9e7;
+        }
+
+        body.guide-page .callout-warning p { color: #7a5c00 !important; }
+
+        body.guide-page .callout-success {
+            border-left-color: #2d8a4e;
+            background: #e9f7ef;
+        }
+
+        body.guide-page .callout-success p { color: #1a5c33 !important; }
+
+        body.guide-page .callout-error {
+            border-left-color: #c0392b;
+            background: #fbe9ea;
+        }
+
+        body.guide-page .callout-error p { color: #7a1f1f !important; }
+
+        .callout-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.3rem;
+            opacity: 0.7;
+        }
+
+        /* ── Code blocks ── */
+        body.guide-page pre {
+            background: var(--g-code-bg);
+            color: #c9d1d9;
+            border: 1px solid #21262d;
+            border-radius: 8px;
+            padding: 1.1rem 1.25rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            line-height: 1.55;
+            overflow-x: auto;
+        }
+
+        body.guide-page code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.84em;
+            background: #f0ede8;
+            color: #8b5e34;
+            padding: 0.15em 0.4em;
+            border-radius: 4px;
+        }
+
+        body.guide-page pre code {
+            background: none;
+            color: inherit;
+            padding: 0;
+        }
+
+        /* ── Collapsible details ── */
+        details.code-block {
+            margin: 1rem 0;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        details.code-block summary {
+            padding: 0.7rem 1rem;
+            background: #f5f3ef;
+            cursor: pointer;
+            font-size: 0.85rem;
+            font-weight: 500;
+            color: var(--g-muted);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            user-select: none;
+            transition: background 0.15s;
+        }
+
+        details.code-block summary:hover {
+            background: #edeae4;
+        }
+
+        details.code-block summary::marker,
+        details.code-block summary::-webkit-details-marker {
+            display: none;
+        }
+
+        details.code-block summary::before {
+            content: '\25B6';
+            font-size: 0.6rem;
+            transition: transform 0.2s;
+            color: var(--g-accent);
+        }
+
+        details.code-block[open] summary::before {
+            transform: rotate(90deg);
+        }
+
+        details.code-block summary .badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 500;
+            padding: 0.15em 0.5em;
+            border-radius: 4px;
+            background: var(--g-accent-light);
+            color: var(--g-accent);
+        }
+
+        details.code-block pre {
+            margin: 0;
+            border: none;
+            border-radius: 0;
+            border-top: 1px solid #21262d;
+        }
+
+        /* ── Tables ── */
+        body.guide-page table {
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            overflow: hidden;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.87rem;
+        }
+
+        body.guide-page th {
+            background: #f5f3ef;
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--g-muted);
+            border-bottom: 2px solid var(--g-border);
+        }
+
+        body.guide-page th, body.guide-page td {
+            padding: 0.65rem 0.9rem;
+            border: none;
+            border-bottom: 1px solid #f0ede8;
+        }
+
+        body.guide-page tr:last-child td { border-bottom: none; }
+
+        body.guide-page tr:hover td {
+            background: #faf9f7;
+        }
+
+        /* ── Architecture diagram ── */
+        .arch-diagram {
+            display: flex;
+            align-items: flex-start;
+            gap: 0;
+            margin: 1.5rem 0;
+            overflow-x: auto;
+            padding: 1rem 0;
+        }
+
+        .arch-node {
+            text-align: center;
+            flex-shrink: 0;
+        }
+
+        .arch-box {
+            background: #fff;
+            border: 2px solid var(--g-border);
+            border-radius: 10px;
+            padding: 0.9rem 1.1rem;
+            min-width: 120px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .arch-box:hover {
+            border-color: var(--g-accent);
+            box-shadow: 0 2px 12px rgba(196,132,29,0.12);
+        }
+
+        .arch-box .arch-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--g-text);
+        }
+
+        .arch-box .arch-sub {
+            font-size: 0.72rem;
+            color: var(--g-muted);
+            margin-top: 0.2rem;
+        }
+
+        .arch-arrow {
+            display: flex;
+            align-items: center;
+            flex-shrink: 0;
+            padding: 0 0.3rem;
+            padding-top: 0.5rem;
+        }
+
+        .arch-arrow svg {
+            width: 40px;
+            height: 20px;
+        }
+
+        .arch-db-branch {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            margin-top: 0.5rem;
+        }
+
+        .arch-db-branch .arch-db-arrow {
+            width: 2px;
+            height: 24px;
+            background: var(--g-border);
+        }
+
+        .arch-db-box {
+            background: var(--g-teal-light);
+            border: 2px solid var(--g-teal);
+            border-radius: 10px;
+            padding: 0.6rem 1rem;
+            text-align: center;
+        }
+
+        .arch-db-box .arch-name {
+            font-weight: 600;
+            font-size: 0.85rem;
+            color: var(--g-teal);
+        }
+
+        .arch-db-box .arch-sub {
+            font-size: 0.72rem;
+            color: #4a9a98;
+        }
+
+        /* ── Envelope diagram ── */
+        .envelope-visual {
+            background: #f9f8f5;
+            border: 1px solid var(--g-border);
+            border-radius: 10px;
+            padding: 1.25rem;
+            margin: 1rem 0;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+        }
+
+        .envelope-visual .env-header {
+            font-weight: 600;
+            color: var(--g-text);
+            margin-bottom: 0.5rem;
+            font-size: 0.85rem;
+        }
+
+        .envelope-visual .child-row {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.4rem 0 0.4rem 1.5rem;
+            border-left: 2px solid var(--g-border);
+            margin-left: 0.5rem;
+        }
+
+        .envelope-visual .child-row:last-child {
+            border-left-color: transparent;
+            position: relative;
+        }
+
+        .envelope-visual .child-row:last-child::before {
+            content: '';
+            position: absolute;
+            left: -2px;
+            top: 0;
+            width: 2px;
+            height: 50%;
+            background: var(--g-border);
+        }
+
+        .envelope-visual .branch-symbol {
+            color: var(--g-muted);
+        }
+
+        .child-servee { color: var(--g-text); font-weight: 500; }
+
+        .status-pill {
+            display: inline-block;
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 0.15em 0.6em;
+            border-radius: 99px;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .status-served { background: #d4edda; color: #155724; }
+        .status-attempted { background: #fff3cd; color: #856404; }
+        .status-assigned { background: #d1ecf1; color: #0c5460; }
+        .status-received { background: #e2e3e5; color: #383d41; }
+        .status-completed { background: #cce5ff; color: #004085; }
+
+        /* ── State machine visual ── */
+        .state-machine {
+            display: flex;
+            flex-direction: column;
+            gap: 0;
+            margin: 1.5rem 0;
+            padding: 0;
+        }
+
+        .state-step {
+            display: flex;
+            align-items: stretch;
+            gap: 1rem;
+        }
+
+        .state-track {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 28px;
+            flex-shrink: 0;
+        }
+
+        .state-dot {
+            width: 14px;
+            height: 14px;
+            border-radius: 50%;
+            border: 3px solid;
+            flex-shrink: 0;
+            position: relative;
+            z-index: 1;
+        }
+
+        .state-line {
+            width: 2px;
+            flex: 1;
+            min-height: 16px;
+        }
+
+        .state-card {
+            flex: 1;
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 0.8rem 1rem;
+            margin-bottom: 0.5rem;
+            transition: box-shadow 0.2s;
+        }
+
+        .state-card:hover {
+            box-shadow: 0 2px 10px rgba(0,0,0,0.06);
+        }
+
+        .state-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 600;
+            font-size: 0.85rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+        }
+
+        .state-desc {
+            font-size: 0.83rem;
+            color: var(--g-muted);
+            margin-top: 0.25rem;
+            line-height: 1.5;
+        }
+
+        .state-trigger {
+            font-size: 0.78rem;
+            color: #8b5e34;
+            margin-top: 0.35rem;
+            padding-top: 0.35rem;
+            border-top: 1px dashed #f0ede8;
+        }
+
+        .state-trigger strong { font-weight: 600; }
+
+        .dot-received { border-color: #6b7280; }
+        .line-received { background: #6b7280; }
+        .name-received { color: #6b7280; }
+
+        .dot-assigned { border-color: #0c5460; }
+        .line-assigned { background: #0c5460; }
+        .name-assigned { color: #0c5460; }
+
+        .dot-attempted { border-color: #856404; }
+        .line-attempted { background: #856404; }
+        .name-attempted { color: #856404; }
+
+        .dot-served { border-color: #155724; }
+        .line-served { background: #155724; }
+        .name-served { color: #155724; }
+
+        .dot-completed { border-color: #004085; }
+        .name-completed { color: #004085; }
+
+        /* ── Flow steps ── */
+        .flow-steps {
+            margin: 1.25rem 0;
+        }
+
+        .flow-step {
+            display: flex;
+            gap: 1rem;
+            align-items: stretch;
+        }
+
+        .flow-track {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 32px;
+            flex-shrink: 0;
+        }
+
+        .flow-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--g-accent);
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            z-index: 1;
+        }
+
+        .flow-line {
+            width: 2px;
+            flex: 1;
+            background: #e5ddd0;
+        }
+
+        .flow-card {
+            flex: 1;
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 0.9rem 1.1rem;
+            margin-bottom: 0.6rem;
+        }
+
+        .flow-card-title {
+            font-weight: 600;
+            font-size: 0.9rem;
+            color: var(--g-text);
+            margin-bottom: 0.35rem;
+        }
+
+        .flow-card-body {
+            font-size: 0.85rem;
+            color: var(--g-muted);
+            line-height: 1.6;
+        }
+
+        .flow-card-body code {
+            font-size: 0.8em;
+        }
+
+        /* ── Decision tree ── */
+        .decision-tree {
+            margin: 1.25rem 0;
+            font-size: 0.88rem;
+        }
+
+        .decision-node {
+            background: #f9f8f5;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 0.7rem 1rem;
+            margin-bottom: 0.5rem;
+            margin-left: 0;
+        }
+
+        .decision-q {
+            font-weight: 500;
+            color: var(--g-text);
+        }
+
+        .decision-branches {
+            display: flex;
+            gap: 1rem;
+            margin-top: 0.4rem;
+            font-size: 0.82rem;
+        }
+
+        .decision-yes {
+            color: #155724;
+            font-weight: 600;
+        }
+
+        .decision-no {
+            color: var(--g-muted);
+        }
+
+        /* ── Back to top ── */
+        .back-to-top {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--g-sidebar);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+
+        .back-to-top.visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .back-to-top:hover {
+            background: var(--g-accent);
+        }
+
+        .back-to-top svg {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* ── Intro section ── */
+        .intro-badges {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin: 1rem 0;
+        }
+
+        .intro-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            font-weight: 500;
+            padding: 0.25em 0.7em;
+            border-radius: 99px;
+            background: #f0ede8;
+            color: var(--g-muted);
+        }
+
+        /* ── Footer ── */
+        body.guide-page footer {
+            position: static;
+            background: var(--g-sidebar);
+            text-align: center;
+            padding: 1.5rem;
+            font-size: 0.82rem;
+            color: var(--g-sidebar-text);
+        }
+
+        /* ── Blockquote overrides ── */
+        body.guide-page blockquote {
+            border-left: 3px solid var(--g-accent);
+            background: var(--g-accent-light);
+            padding: 0.8rem 1rem;
+            border-radius: 0 6px 6px 0;
+            margin: 1rem 0;
+            font-style: normal;
+            color: #5a4a2a;
+            font-size: 0.88rem;
+        }
+
+        body.guide-page blockquote p { color: #5a4a2a !important; font-size: 0.88rem !important; }
+
+        /* ── Responsive ── */
+        @media (max-width: 900px) {
+            .guide-layout {
+                grid-template-columns: 1fr;
+            }
+            .guide-sidebar {
+                display: none;
+            }
+            .guide-content {
+                padding: 1.5rem;
+            }
+            body.guide-page header h1 {
+                font-size: 1.6rem;
+            }
+            .arch-diagram {
+                flex-direction: column;
+                align-items: center;
+            }
+            .arch-arrow svg { transform: rotate(90deg); }
+        }
+
+        /* ── Section link anchor offset ── */
+        .guide-content section[id] {
+            scroll-margin-top: 1rem;
+        }
+
+        /* ── Lists ── */
+        body.guide-page .guide-content ul,
+        body.guide-page .guide-content ol {
+            font-size: 0.92rem;
+            color: #3d3d3d;
+        }
+
+        body.guide-page .guide-content li {
+            margin-bottom: 0.4rem;
+            line-height: 1.65;
+        }
+
+        /* ── Endpoint sections in appendix ── */
+        .endpoint-section {
+            background: #faf9f7;
+            border: 1px solid var(--g-border);
+            border-radius: 10px;
+            padding: 1.25rem 1.5rem;
+            margin: 1rem 0;
+        }
+
+        .endpoint-method {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 600;
+            padding: 0.2em 0.6em;
+            border-radius: 4px;
+            margin-right: 0.5em;
+        }
+
+        .method-get { background: #d1ecf1; color: #0c5460; }
+        .method-post { background: #d4edda; color: #155724; }
+    </style>
+</head>
+<body class="guide-page">
+
+    <header>
+        <div class="header-inner">
+            <p class="breadcrumb"><a href="index.html">Home</a> / Process Service Guide</p>
+            <h1>Process Service: End-to-End Implementation Guide</h1>
+            <p class="subtitle">How orders flow from Clio through the NWL API, into TriStar, and back to the user's screen.</p>
+            <div class="intro-badges">
+                <span class="intro-badge">.NET 9</span>
+                <span class="intro-badge">PostgreSQL</span>
+                <span class="intro-badge">TriStar API</span>
+                <span class="intro-badge">Clio Integration</span>
+                <span class="intro-badge">Hangfire</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="guide-layout">
+
+            <!-- ── Sticky Sidebar TOC ── -->
+            <aside class="guide-sidebar">
+                <div class="toc-label">On This Page</div>
+                <a href="#intro"><span class="toc-num">&middot;</span> Introduction</a>
+                <a href="#1-architecture-overview"><span class="toc-num">01</span> Architecture Overview</a>
+                <a href="#2-key-concepts"><span class="toc-num">02</span> Key Concepts</a>
+                <a href="#3-order-submission"><span class="toc-num">03</span> Flow 1: Order Submission</a>
+                <a href="#4-polling-lifecycle"><span class="toc-num">04</span> Flow 2: Polling &amp; Lifecycle</a>
+                <a href="#5-state-machine"><span class="toc-num">05</span> The Lifecycle State Machine</a>
+                <a href="#6-tristar-api"><span class="toc-num">06</span> TriStar API Reference</a>
+                <a href="#7-frontend"><span class="toc-num">07</span> Frontend: Lifecycle Data</a>
+                <a href="#8-new-order-type"><span class="toc-num">08</span> Adding a New Order Type</a>
+                <a href="#9-appendix"><span class="toc-num">09</span> Endpoint Reference</a>
+            </aside>
+
+            <!-- ── Main Content ── -->
+            <div class="guide-content">
+
+                <!-- ═══ Introduction ═══ -->
+                <section id="intro">
+                    <p>This document explains how process service orders flow through the Nationwide Legal system &mdash; from the moment a law firm user clicks &ldquo;Process Service&rdquo; in Clio, through our API, into the TriStar vendor system, and back to the user's screen with real-time lifecycle updates.</p>
+                    <p>It is written for developers who need to understand, discuss, or replicate this feature.</p>
+                </section>
+
+                <!-- ═══ 1. Architecture Overview ═══ -->
+                <section id="1-architecture-overview">
+                    <h2><span class="section-num">01</span> Architecture Overview</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Four systems — Clio (user-facing), NWL API (.NET 9 backend), TriStar (vendor API), and WinServe+ (fulfillment) — form a pipeline. Our API is the orchestrator that submits orders, polls for updates, and serves lifecycle data to the frontend.</p>
+                    </div>
+
+                    <p>The system has four major participants:</p>
+
+                    <!-- Architecture diagram: styled HTML -->
+                    <div class="arch-diagram">
+                        <div class="arch-node">
+                            <div class="arch-box">
+                                <div class="arch-name">Clio</div>
+                                <div class="arch-sub">User (iframe)</div>
+                            </div>
+                        </div>
+                        <div class="arch-arrow">
+                            <svg viewBox="0 0 40 20"><path d="M4 10 L30 10" stroke="#c4841d" stroke-width="2" fill="none"/><polygon points="30,6 38,10 30,14" fill="#c4841d"/></svg>
+                        </div>
+                        <div class="arch-node">
+                            <div class="arch-box" style="border-color: var(--g-accent);">
+                                <div class="arch-name">NWL API</div>
+                                <div class="arch-sub">.NET 9 backend</div>
+                            </div>
+                            <div class="arch-db-branch">
+                                <div class="arch-db-arrow"></div>
+                                <div class="arch-db-box">
+                                    <div class="arch-name">PostgreSQL</div>
+                                    <div class="arch-sub">Database</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="arch-arrow">
+                            <svg viewBox="0 0 40 20"><path d="M4 10 L30 10" stroke="#c4841d" stroke-width="2" fill="none"/><polygon points="30,6 38,10 30,14" fill="#c4841d"/></svg>
+                        </div>
+                        <div class="arch-node">
+                            <div class="arch-box">
+                                <div class="arch-name">TriStar API</div>
+                                <div class="arch-sub">Vendor gateway</div>
+                            </div>
+                        </div>
+                        <div class="arch-arrow">
+                            <svg viewBox="0 0 40 20"><path d="M4 10 L30 10" stroke="#c4841d" stroke-width="2" fill="none"/><polygon points="30,6 38,10 30,14" fill="#c4841d"/></svg>
+                        </div>
+                        <div class="arch-node">
+                            <div class="arch-box">
+                                <div class="arch-name">WinServe+</div>
+                                <div class="arch-sub">Fulfillment</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <p><strong>Clio</strong> &mdash; Legal practice management software. Our users access Nationwide Legal through Clio via a custom action that opens our app in an iframe. This is where the user fills out the process service form and where they view order status.</p>
+                    <p><strong>NWL API</strong> &mdash; Our .NET 9 backend. It receives orders from the frontend, submits them to TriStar, stores them in PostgreSQL, and runs a background job that polls TriStar for status updates.</p>
+                    <p><strong>TriStar API</strong> &mdash; The vendor API that accepts legal service orders. When we submit an order, TriStar assigns it a job number and imports it into WinServe+.</p>
+                    <p><strong>WinServe+</strong> &mdash; TriStar's internal fulfillment platform where process servers are dispatched to physically serve legal documents to individuals. Status changes happen here (assigned, attempted, served, completed) and are exposed through the TriStar API.</p>
+
+                    <h3>Layer Responsibilities</h3>
+                    <table>
+                        <thead>
+                            <tr><th>Layer</th><th>Project</th><th>Role</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>API Controller</td><td><code>Nwl.Api/Controllers/OrdersController.cs</code></td><td>HTTP endpoints, validation, request routing</td></tr>
+                            <tr><td>Orchestrator</td><td><code>Nwl.Application/Services/Orchestrators/OrderOrchestrator.cs</code></td><td>Coordinates the full order flow &mdash; submission, polling, enrichment</td></tr>
+                            <tr><td>Lifecycle Service</td><td><code>Nwl.Application/Services/Core/ProcessServiceLifecycleService.cs</code></td><td>Computes lifecycle state, persists lifecycle data to DB</td></tr>
+                            <tr><td>TriStar Gateway</td><td><code>Nwl.ExternalServices/Tristar/TristarGateway.cs</code></td><td>Calls TriStar API endpoints, maps responses to domain models</td></tr>
+                            <tr><td>TriStar HTTP Repo</td><td><code>Nwl.ExternalServices/Tristar/TristarHttpRepository.cs</code></td><td>Raw HTTP calls, session management, JSON deserialization</td></tr>
+                            <tr><td>Domain Models</td><td><code>Nwl.Domain/Models/Standard/</code></td><td><code>LifecycleData</code>, <code>DiligenceEntry</code>, <code>ProofOfServiceData</code>, <code>InvoiceData</code></td></tr>
+                            <tr><td>Frontend</td><td><code>ClientApp/src/components/Orders/ProcessService/</code></td><td><code>ServeeCard</code>, <code>TimelineSection</code>, <code>ProcessServiceDetailPanel</code></td></tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- ═══ 2. Key Concepts ═══ -->
+                <section id="2-key-concepts">
+                    <h2><span class="section-num">02</span> Key Concepts and Terminology</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>One form submission = one envelope + N child orders (one per person being served). Each child progresses independently. Orders pass through multiple systems, each assigning its own ID &mdash; the <strong>Work Order ID</strong> from WinServe+ is the most important for lifecycle tracking.</p>
+                    </div>
+
+                    <h3>Envelope / Child Orders</h3>
+                    <p>A single form submission creates <strong>one envelope</strong> and <strong>N child orders</strong> (one per servee). For example, if a user needs to serve documents to 3 people, the submission creates 1 envelope with 3 child orders.</p>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Why this design?</div>
+                        <p>Each servee may be at a different address, served by a different process server, and progress through the lifecycle independently. The envelope groups them so the user sees one submission in their order list, with per-servee status inside.</p>
+                    </div>
+
+                    <!-- Envelope visual -->
+                    <div class="envelope-visual">
+                        <div class="env-header">OrderEnvelope (1)</div>
+                        <div class="child-row">
+                            <span class="branch-symbol">&boxur;&HorizontalLine;</span>
+                            <span class="child-servee">ChildOrder[0] &rarr; Servee: "John Smith"</span>
+                            <span class="status-pill status-served">served</span>
+                        </div>
+                        <div class="child-row">
+                            <span class="branch-symbol">&boxur;&HorizontalLine;</span>
+                            <span class="child-servee">ChildOrder[1] &rarr; Servee: "Jane Doe"</span>
+                            <span class="status-pill status-attempted">attempted</span>
+                        </div>
+                        <div class="child-row">
+                            <span class="branch-symbol">&boxur;&HorizontalLine;</span>
+                            <span class="child-servee">ChildOrder[2] &rarr; Servee: "Bob Johnson"</span>
+                            <span class="status-pill status-assigned">assigned</span>
+                        </div>
+                    </div>
+
+                    <p>The envelope's overall status is recomputed from its children (e.g., if all are <code>completed</code>, the envelope is <code>completed</code>).</p>
+
+                    <h3>Identifiers</h3>
+                    <p>Each order flows through multiple systems, each assigning its own ID:</p>
+                    <table>
+                        <thead>
+                            <tr><th>Identifier</th><th>Source</th><th>Example</th><th>Purpose</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>Order.Id</code></td><td>Our DB</td><td><code>a1b2c3d4-...</code> (GUID)</td><td>Internal primary key</td></tr>
+                            <tr><td><code>EnvelopeId</code></td><td>Our DB</td><td><code>e5f6g7h8-...</code> (GUID)</td><td>Groups child orders from one submission</td></tr>
+                            <tr><td><code>ExternalJobId</code></td><td>TriStar</td><td><code>"12345|LA758308"</code></td><td>Composite: TriStar job number + work order ID</td></tr>
+                            <tr><td><code>ReferenceNumber</code></td><td>TriStar</td><td><code>"NWL-2026-0042"</code></td><td>TriStar's file number (shared across envelope children)</td></tr>
+                            <tr><td><code>WorkOrderId</code></td><td>WinServe+</td><td><code>"LA758308"</code></td><td>Identifies the order inside WinServe+ &mdash; <strong>the key for all lifecycle API calls</strong></td></tr>
+                        </tbody>
+                    </table>
+
+                    <div class="callout callout-warning">
+                        <div class="callout-label">Important</div>
+                        <p>The <code>ExternalJobId</code> is a composite string: <code>"{tristarJobNumber}|{workOrderId}"</code>. It starts as just the TriStar job number (e.g., <code>"12345"</code>) and gets the work order appended once WinServe+ imports it (e.g., <code>"12345|LA758308"</code>). The <code>ExternalJobIdHelper</code> utility manages parsing and constructing this composite.</p>
+                    </div>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Why the work order ID matters</div>
+                        <p>TriStar's initial job number is just a receipt. The work order ID is assigned when the order gets imported into WinServe+ (their fulfillment system), and all lifecycle endpoints (diligence, proof of service, invoice, notes, PDFs) require the work order ID, not the job number.</p>
+                    </div>
+
+                    <h3>Vendor Credentials</h3>
+                    <p>Each user has TriStar credentials stored in <code>VendorUserAccounts</code>. The password is encrypted at rest using <code>IEncryptionService</code> and decrypted only when making API calls. Credentials are resolved once per envelope during polling, then reused for all child orders in that envelope.</p>
+                </section>
+
+                <!-- ═══ 3. Flow 1: Order Submission ═══ -->
+                <section id="3-order-submission">
+                    <h2><span class="section-num">03</span> Flow 1: Order Submission</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>User submits form &rarr; we validate, create an envelope, fetch Clio docs, create child orders (one per servee), submit each to TriStar, record the job number, calculate pricing, send confirmation email, return envelope ID.</p>
+                    </div>
+
+                    <p>This flow is synchronous and user-initiated. It happens when a user submits the process service form.</p>
+
+                    <h3>Step-by-step</h3>
+
+                    <div class="flow-steps">
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">1</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">POST /api/orders</div>
+                                <div class="flow-card-body">Controller validates request (<code>CreateOrderRequestValidator</code>). Calls <code>OrderOrchestrator.ProcessOrderAsync()</code>.</div>
+                            </div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">2</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Determine order type config</div>
+                                <div class="flow-card-body"><code>GetOrderTypeConfig("process_serve")</code> &rarr; Returns: ServiceType, JobType, activity title/message. This is the same switch used by mail service and courtesy copy &mdash; the unified entry point for all order types.</div>
+                            </div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">3</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Early promo code validation</div>
+                                <div class="flow-card-body"><code>EarlyValidatePromoCodeOrThrowAsync()</code> &mdash; validates before any work is done, so we fail fast.</div>
+                            </div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">4</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Create envelope + fetch documents</div>
+                                <div class="flow-card-body">
+                                    <code>CreateEnvelopeWithDocumentsAsync()</code><br>
+                                    a) Serialize the original request payload as JSON<br>
+                                    b) Create <code>OrderEnvelope</code> in DB (status: "submitting")<br>
+                                    c) Fetch document metadata from Clio via document IDs<br>
+                                    d) Build document references, identify lead document<br>
+                                    e) Persist document references linked to envelope
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">5</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Create child orders</div>
+                                <div class="flow-card-body">
+                                    <code>CreateChildOrdersAsync()</code> &mdash; wrapped in <code>ExecuteWithCleanupAsync</code> (if this fails, the envelope is cleaned up automatically).<br><br>
+                                    <strong>For each servee (i = 0..N-1):</strong><br>
+                                    a) <code>BuildChildOrder()</code> &rarr; <code>ToStandardOrderForProcessService()</code> &mdash; maps servee name, address, physical description, service type, special instructions, Clio metadata<br>
+                                    b) <code>CreateChildOrderWithoutCommitAsync()</code> &mdash; creates <code>OrderEntity</code> in DB (status: "submitting")<br><br>
+                                    <strong>Then:</strong> <code>SubmitEnvelopeOrdersAsync()</code><br>
+                                    For each child order: <code>TristarGateway.SubmitOrderAsync()</code> &rarr; <code>POST /ProcessOrder/Create</code> &rarr; saves <code>ExternalJobId</code> (TriStar job number) &rarr; updates status to "in progress"
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">6</div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Record activity + finalize</div>
+                                <div class="flow-card-body">
+                                    a) Record "Order submitted" activity (appears in timeline)<br>
+                                    b) <code>FinalizeEnvelopeAsync()</code>: calculate pricing (envelope-level), apply promo discount if applicable, send confirmation email<br>
+                                    c) Return envelope ID to frontend
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3>Request/Response Example</h3>
+
+                    <div class="callout callout-success">
+                        <div class="callout-label">Tip</div>
+                        <p>Use this payload as a template for your own test orders.</p>
+                    </div>
+
+                    <p><strong>Request:</strong> <code>POST /api/orders</code></p>
+                    <details class="code-block">
+                        <summary>Request payload <span class="badge">JSON</span></summary>
+                        <pre><code>{
+  "orderType": "process_serve",
+  "caseNumber": "BC-2026-12345",
+  "theirFileNumber": "NWL-2026-0042",
+  "plaintiff": "Smith Corp",
+  "defendant": "Jane Doe",
+  "serviceType": "Personal",
+  "serviceLevel": "Standard",
+  "numberOfAttempts": 3,
+  "documentsAlreadyIssued": true,
+  "documentIds": ["clio-doc-id-1", "clio-doc-id-2"],
+  "servees": [
+    {
+      "recipientName": "Jane Doe",
+      "recipientType": "individual",
+      "street": "123 Main St",
+      "suite": "Apt 4B",
+      "city": "Los Angeles",
+      "state": "CA",
+      "zip": "90001",
+      "phone": "555-0123",
+      "gender": "Female",
+      "age": "35",
+      "height": "5'6\"",
+      "weight": "130",
+      "skinColor": "Light",
+      "hairColor": "Brown",
+      "eyeColor": "Blue"
+    }
+  ],
+  "customActionId": "clio-action-123",
+  "subjectUrl": "https://app.clio.com/matters/456",
+  "nonce": "abc123",
+  "clioMatterId": "456"
+}</code></pre>
+                    </details>
+
+                    <p><strong>Response:</strong> <code>201 Created</code></p>
+                    <div class="callout callout-warning">
+                        <div class="callout-label">Note</div>
+                        <p>Save the returned <code>envelope ID</code>; you can use it to query order status later.</p>
+                    </div>
+                    <details class="code-block">
+                        <summary>Response payload <span class="badge">JSON</span></summary>
+                        <pre><code>{
+  "success": true,
+  "data": "e5f6a7b8-...",  // envelope ID (GUID)
+  "message": "Order created successfully"
+}</code></pre>
+                    </details>
+
+                    <h3>What gets sent to TriStar</h3>
+                    <p>The order is mapped to TriStar's format via <code>Order.ToTristarRequest()</code>. Key fields:</p>
+                    <ul>
+                        <li><strong>Servee name</strong> &rarr; <code>RecipientName</code></li>
+                        <li><strong>Address</strong> &rarr; Street, City, State, Zip</li>
+                        <li><strong>Special instructions</strong> &rarr; Formatted string: <code>"PROCESS SERVICE; Service: Personal; Level: Standard; Attempts: 3; Description: Female, Age: 35, Height: 5'6"..."</code> (truncated to 500 chars, TriStar's limit)</li>
+                        <li><strong>Documents description</strong> &rarr; Names of attached Clio documents</li>
+                        <li><strong>File number</strong> &rarr; Shared across all children in the envelope</li>
+                    </ul>
+                </section>
+
+                <!-- ═══ 4. Flow 2: Polling ═══ -->
+                <section id="4-polling-lifecycle">
+                    <h2><span class="section-num">04</span> Flow 2: Background Polling and Lifecycle Tracking</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>A Hangfire job runs every minute. It finds incomplete orders, resolves vendor credentials, fetches work order IDs (if missing), then performs two checks per child: (1) generic notes + PDFs, and (2) lifecycle-specific diligence, proof of service, and invoice data. Lifecycle state is computed from these signals, not from TriStar's status field.</p>
+                    </div>
+
+                    <p>This flow is asynchronous. A Hangfire recurring job (<code>OrderStatusPollingJob</code>) runs every minute and polls TriStar for updates on all incomplete orders.</p>
+
+                    <h3>Why two separate checks?</h3>
+                    <p>For process service orders, the polling loop performs <strong>two distinct checks</strong>:</p>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Check #1 (Generic)</div>
+                        <p>Fetches notes and PDFs from TriStar. Runs for all order types. For process service orders, it <strong>skips the status update</strong> (<code>skipStatusUpdate: true</code>) because process service status is determined by lifecycle data, not TriStar's status field.</p>
+                    </div>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Check #2 (Lifecycle-specific)</div>
+                        <p>Fetches diligence entries, proof of service, and invoice data from TriStar. These are combined to compute a lifecycle state (<code>received</code> &rarr; <code>assigned</code> &rarr; <code>attempted</code> &rarr; <code>served</code> &rarr; <code>completed</code>). Only runs for process service orders.</p>
+                    </div>
+
+                    <div class="callout callout-warning">
+                        <div class="callout-label">Why are they separate?</div>
+                        <p>TriStar's <code>ProcessStatus/Search</code> endpoint returns a single status string (e.g., "in progress") that doesn't capture the nuance of process service. A servee might have been attempted 3 times, have a proof of service filed, and still show "in progress" in TriStar. The lifecycle state is computed from multiple data sources that give us the real picture.</p>
+                    </div>
+
+                    <h3>Step-by-step</h3>
+
+                    <div class="flow-steps">
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">1</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Find incomplete orders</div>
+                                <div class="flow-card-body"><code>GetIncompleteOrdersAsync()</code> &rarr; Returns all orders where <code>IsComplete = false</code>. Groups them by <code>EnvelopeId</code>.</div>
+                            </div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">2</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Resolve credentials <em>(per envelope)</em></div>
+                                <div class="flow-card-body"><code>VendorUserAccountRepository.GetByUserAndVendorAsync()</code> &mdash; looks up encrypted TriStar credentials for the user, decrypts password via <code>IEncryptionService</code>. Credentials are resolved once per envelope, not per child order, because all children belong to the same user.</div>
+                            </div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">3</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Fetch work order IDs (if missing)</div>
+                                <div class="flow-card-body">
+                                    For each child that has a TriStar job number but no work order:<br>
+                                    &rarr; <code>GET /WinServeWorkOrder/Get/{jobNumber}</code><br>
+                                    &rarr; If successful, compose: <code>"{jobNumber}|{workOrderId}"</code><br>
+                                    &rarr; Save composite <code>ExternalJobId</code> to DB
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Why retry?</div>
+                        <p>The work order ID isn't available immediately. TriStar assigns it when the order is imported into WinServe+, which can take minutes to hours. We retry on every poll until found. If the response is "not imported", we skip and try next cycle.</p>
+                    </div>
+
+                    <div class="flow-steps">
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">4</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Fetch all statuses for the envelope</div>
+                                <div class="flow-card-body"><code>POST /ProcessStatus/Search { theirFileNumber: "NWL-2026-0042" }</code> &rarr; Returns array of <code>VendorOrderStatus</code> (one per work order). Each includes: WorkOrder, Status, Milestone. One API call returns statuses for ALL children in the envelope (they share a file number). We match by work order.</div>
+                            </div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">5</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">CHECK #1: Generic updates (notes + PDFs)</div>
+                                <div class="flow-card-body">
+                                    For each child order with a work order ID &mdash; <code>UpdateOrderFromStatusAsync(skipStatusUpdate: isProcessService)</code>:<br><br>
+                                    <strong>a) Status update:</strong> SKIPPED for process service (lifecycle data is the sole source of truth)<br>
+                                    <strong>b) Notes:</strong> <code>GET /Notes/GetAll/{workOrder}</code> &rarr; syncs new notes to DB (dedup by content/timestamp) &rarr; records "New note received" activity<br>
+                                    <strong>c) PDFs:</strong> <code>POST /ProcessPDF/Search/{fileNumber}</code> &rarr; finds available proof-of-service PDFs &rarr; filters by work order (only this child's PDFs) &rarr; <code>GET /ProcessPDF/Get/{workOrder}/{lineItem}</code> &rarr; persists document references in DB &rarr; if auto-sync enabled: uploads PDF to Clio matter &rarr; records "New document received" activity<br><br>
+                                    Each child is wrapped in try-catch so one failure doesn't block the others.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">6</div><div class="flow-line"></div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">CHECK #2: Lifecycle data (process service only)</div>
+                                <div class="flow-card-body">
+                                    <code>FetchAndUpdateLifecycleForOrdersAsync()</code><br><br>
+                                    <strong>PHASE 1 &mdash; Parallel fetch (no DB writes):</strong><br>
+                                    For each child order, in parallel via <code>Task.WhenAll</code>:<br>
+                                    a) <code>GET /Diligence/Get/{workOrder}</code> &rarr; returns service attempt entries, marks auto-generated entries (regex pattern match)<br>
+                                    b) <code>GET /ProofOfService/Get/{workOrder}</code> &rarr; returns proof of service data (if served)<br>
+                                    c) Compute lifecycle state from these signals (see Section 5 for the state machine)<br>
+                                    d) If state is "served" or "completed", also fetch: <code>GET /Invoice/Get/{workOrder}</code>, <code>POST /ProcessPDF/Search</code> (check if proof PDF exists)<br><br>
+                                    <strong>PHASE 2 &mdash; Sequential DB writes:</strong><br>
+                                    For each result (DbContext is NOT thread-safe):<br>
+                                    a) Serialize <code>LifecycleData</code> to JSON<br>
+                                    b) Update <code>OrderEntity.LifecycleDataJson</code> + status<br>
+                                    c) Record activity if state changed or new attempts found
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Why parallel then sequential?</div>
+                        <p>TriStar API calls are I/O-bound and take 200-500ms each. Parallelizing them per-child-order cuts polling time from O(N &times; endpoints) to O(endpoints). But EF Core's DbContext isn't thread-safe, so DB writes must be sequential.</p>
+                    </div>
+
+                    <div class="flow-steps">
+                        <div class="flow-step">
+                            <div class="flow-track"><div class="flow-num">7</div></div>
+                            <div class="flow-card">
+                                <div class="flow-card-title">Recompute envelope status</div>
+                                <div class="flow-card-body"><code>RecomputeStatusAsync(envelopeId)</code> &rarr; aggregates child statuses into a single envelope status (e.g., if all children are "completed" &rarr; envelope "completed").</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3>Error Boundaries</h3>
+                    <p>The polling loop has intentional error boundaries at multiple levels:</p>
+                    <ul>
+                        <li><strong>Per-child-order (Check #1):</strong> Each child's generic update is wrapped in <code>try-catch</code>. If fetching notes fails for one child, the others still get updated.</li>
+                        <li><strong>Per-child-order (Check #2):</strong> Each child's lifecycle fetch is wrapped in <code>try-catch</code> inside <code>FetchLifecycleDataAsync</code>. A failed TriStar API call returns <code>null</code>, which is filtered out before the DB write phase.</li>
+                        <li><strong>Per-envelope:</strong> If credential resolution fails for one envelope, the others still get polled.</li>
+                    </ul>
+
+                    <div class="callout callout-success">
+                        <div class="callout-label">Design principle</div>
+                        <p>A single TriStar API timeout doesn't block the entire polling cycle.</p>
+                    </div>
+                </section>
+
+                <!-- ═══ 5. State Machine ═══ -->
+                <section id="5-state-machine">
+                    <h2><span class="section-num">05</span> The Lifecycle State Machine</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Lifecycle state is computed from a priority-based decision tree: completed &gt; served &gt; attempted &gt; assigned &gt; received. The state is derived from real data signals (proof of service, diligence entries, milestones), not from TriStar's status string.</p>
+                    </div>
+
+                    <p>The lifecycle state is computed by <code>ProcessServiceLifecycleService.ComputeLifecycleState()</code>. It's a priority-based decision tree &mdash; each check takes precedence over the ones below it.</p>
+
+                    <h3>Decision tree</h3>
+
+                    <div class="decision-tree">
+                        <div class="decision-node">
+                            <div class="decision-q">Is the order status "completed"?</div>
+                            <div class="decision-branches">
+                                <span class="decision-yes">&check; YES &rarr; COMPLETED</span>
+                                <span class="decision-no">&cross; NO &darr;</span>
+                            </div>
+                        </div>
+                        <div class="decision-node">
+                            <div class="decision-q">Does proof of service exist with a valid serve date?</div>
+                            <div class="decision-branches">
+                                <span class="decision-yes">&check; YES &rarr; SERVED</span>
+                                <span class="decision-no">&cross; NO &darr;</span>
+                            </div>
+                        </div>
+                        <div class="decision-node">
+                            <div class="decision-q">Are there manual (non-auto-generated) diligence entries?</div>
+                            <div class="decision-branches">
+                                <span class="decision-yes">&check; YES &rarr; ATTEMPTED</span>
+                                <span class="decision-no">&cross; NO &darr;</span>
+                            </div>
+                        </div>
+                        <div class="decision-node">
+                            <div class="decision-q">Does the TriStar milestone indicate assignment?</div>
+                            <div class="decision-branches">
+                                <span class="decision-yes">&check; YES &rarr; ASSIGNED</span>
+                                <span class="decision-no">&cross; NO &darr;</span>
+                            </div>
+                        </div>
+                        <div class="decision-node" style="background: var(--g-accent-light); border-color: #f0dbb8;">
+                            <div class="decision-q">Default &rarr; <strong>RECEIVED</strong></div>
+                        </div>
+                    </div>
+
+                    <h3>States and their meanings</h3>
+
+                    <div class="state-machine">
+                        <div class="state-step">
+                            <div class="state-track">
+                                <div class="state-dot dot-received"></div>
+                                <div class="state-line line-received"></div>
+                            </div>
+                            <div class="state-card">
+                                <div class="state-name name-received">Received</div>
+                                <div class="state-desc">Order was submitted and imported into WinServe+</div>
+                                <div class="state-trigger"><strong>Trigger:</strong> Default state; TriStar status is "in progress" but no assignment yet</div>
+                            </div>
+                        </div>
+                        <div class="state-step">
+                            <div class="state-track">
+                                <div class="state-dot dot-assigned"></div>
+                                <div class="state-line line-assigned"></div>
+                            </div>
+                            <div class="state-card">
+                                <div class="state-name name-assigned">Assigned</div>
+                                <div class="state-desc">A process server has been dispatched</div>
+                                <div class="state-trigger"><strong>Trigger:</strong> TriStar milestone is one of: <code>Dispatched to Driver</code>, <code>Out With Driver</code>, <code>Out With Server</code>, <code>In Route</code>, <code>Given to Dispatch</code>, <code>In Dispatch Basket</code>, <code>Serve Today</code></div>
+                            </div>
+                        </div>
+                        <div class="state-step">
+                            <div class="state-track">
+                                <div class="state-dot dot-attempted"></div>
+                                <div class="state-line line-attempted"></div>
+                            </div>
+                            <div class="state-card">
+                                <div class="state-name name-attempted">Attempted</div>
+                                <div class="state-desc">Server tried to serve but was unsuccessful</div>
+                                <div class="state-trigger"><strong>Trigger:</strong> At least one manual diligence entry exists (auto-generated entries are filtered out)</div>
+                            </div>
+                        </div>
+                        <div class="state-step">
+                            <div class="state-track">
+                                <div class="state-dot dot-served"></div>
+                                <div class="state-line line-served"></div>
+                            </div>
+                            <div class="state-card">
+                                <div class="state-name name-served">Served</div>
+                                <div class="state-desc">Documents were successfully served</div>
+                                <div class="state-trigger"><strong>Trigger:</strong> Proof of service data exists with a valid serve date</div>
+                            </div>
+                        </div>
+                        <div class="state-step">
+                            <div class="state-track">
+                                <div class="state-dot dot-completed"></div>
+                            </div>
+                            <div class="state-card">
+                                <div class="state-name name-completed">Completed</div>
+                                <div class="state-desc">Order is fully closed</div>
+                                <div class="state-trigger"><strong>Trigger:</strong> TriStar status is "completed"</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <h3>Why the order matters</h3>
+                    <ul>
+                        <li><strong>Completed &gt; Served:</strong> An order can be "completed" even if proof of service hasn't been fetched yet. TriStar may mark it complete before we poll proof data.</li>
+                        <li><strong>Served &gt; Attempted:</strong> An order will always have diligence entries (attempts) before being served. If we checked attempts first, a served order would incorrectly show as "attempted."</li>
+                        <li><strong>Attempted &gt; Assigned:</strong> A server may be re-assigned after failed attempts. The attempts are more meaningful than the current assignment.</li>
+                    </ul>
+
+                    <h3>Auto-generated diligence entries</h3>
+                    <p>TriStar automatically creates a "completion" diligence entry when service is confirmed. These follow the pattern: <code>"Servee: {name}, {MANNER} SERVICE @{address} on {date} at {time}"</code>. We detect them with a regex and exclude them from the attempt count, because they represent successful service, not a failed attempt.</p>
+
+                    <h3>Activity recording</h3>
+                    <p>The lifecycle service records timeline activities for two types of changes:</p>
+                    <ol>
+                        <li><strong>State transitions</strong> (e.g., <code>received</code> &rarr; <code>assigned</code>): Records a descriptive message like "Service was assigned to server for delivery."</li>
+                        <li><strong>New service attempts</strong> (state stays <code>attempted</code> but attempt count increases): Records "Unsuccessful attempt to serve (3 total attempts)." This handles the case where a server makes multiple attempts without the state changing.</li>
+                    </ol>
+                </section>
+
+                <!-- ═══ 6. TriStar API ═══ -->
+                <section id="6-tristar-api">
+                    <h2><span class="section-num">06</span> TriStar API Reference</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>All calls go through <code>TristarGateway</code> &rarr; <code>TristarHttpRepository</code>, authenticated via HMAC-SHA256 signatures on cached session tokens. Watch out for: trailing whitespace on all fields, placeholder dates (<code>1901-01-01</code>, <code>0001-01-01</code>), and the "not imported" string response for pending work orders.</p>
+                    </div>
+
+                    <h3>Authentication</h3>
+                    <p>Every request uses an HMAC-SHA256 signature in the Authorization header:</p>
+                    <pre><code>Authorization: TRISTAR timestamp={ISO8601}; signature={HMAC-SHA256(sessionGuid, timestamp)}</code></pre>
+
+                    <h3>Endpoints used by process service</h3>
+                    <table>
+                        <thead>
+                            <tr><th>Endpoint</th><th>Method</th><th>Purpose</th><th>When called</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td><code>POST /Session/Create</code></td><td>POST</td><td>Get session token</td><td>Before any API call</td></tr>
+                            <tr><td><code>POST /ProcessOrder/Create</code></td><td>POST</td><td>Submit a new order</td><td>During submission (Flow 1)</td></tr>
+                            <tr><td><code>GET /WinServeWorkOrder/Get/{jobNumber}</code></td><td>GET</td><td>Get work order ID</td><td>Polling, until work order found</td></tr>
+                            <tr><td><code>POST /ProcessStatus/Search</code></td><td>POST</td><td>Get all order statuses by file number</td><td>Every poll cycle</td></tr>
+                            <tr><td><code>GET /Diligence/Get/{workOrder}</code></td><td>GET</td><td>Get service attempt entries</td><td>Lifecycle check (Flow 2)</td></tr>
+                            <tr><td><code>GET /ProofOfService/Get/{workOrder}</code></td><td>GET</td><td>Get proof of service data</td><td>Lifecycle check (Flow 2)</td></tr>
+                            <tr><td><code>GET /Invoice/Get/{workOrder}</code></td><td>GET</td><td>Get invoice details</td><td>Lifecycle check, only when served/completed</td></tr>
+                            <tr><td><code>GET /Notes/GetAll/{workOrder}</code></td><td>GET</td><td>Get order notes</td><td>Every poll cycle</td></tr>
+                            <tr><td><code>POST /ProcessPDF/Search/{fileNumber}</code></td><td>POST</td><td>Find available PDFs</td><td>Every poll cycle</td></tr>
+                            <tr><td><code>GET /ProcessPDF/Get/{workOrder}/{lineItem}</code></td><td>GET</td><td>Download PDF content (base64)</td><td>When PDF found</td></tr>
+                        </tbody>
+                    </table>
+
+                    <h3>Data mapping</h3>
+                    <p>TriStar API responses are mapped to our domain models through extension methods in <code>Nwl.ExternalServices/Tristar/Mapping/</code>:</p>
+
+                    <h4>Diligence entries (<code>TristarDiligenceMappingExtensions</code>)</h4>
+                    <ul>
+                        <li>TriStar fields: <code>diligenceDateForDisplay</code>, <code>diligenceTimeForDislay</code> (note: TriStar's typo), <code>report</code>, <code>street</code>, <code>apartment</code>, <code>city</code>, <code>state</code>, <code>zip</code></li>
+                        <li>Auto-generated detection: Regex matches <code>"Servee: {name}, {MANNER} SERVICE @..."</code></li>
+                        <li>All string fields are trimmed (TriStar returns trailing whitespace)</li>
+                    </ul>
+
+                    <h4>Proof of service (<code>TristarProofOfServiceMappingExtensions</code>)</h4>
+                    <ul>
+                        <li>Manner of service codes: <code>A</code> = Personal Service, <code>B</code> = Substituted Service, <code>C</code> = Sub-Service, <code>D</code> = Posted and Mailed</li>
+                        <li><code>serveTime</code> comes as <code>"1901-01-01T15:41:00"</code> &mdash; only the time portion is extracted</li>
+                        <li>Placeholder dates (<code>0001-01-01</code>) are treated as "no date" (not a valid serve)</li>
+                    </ul>
+
+                    <h4>Invoice (<code>TristarInvoiceMappingExtensions</code>)</h4>
+                    <ul>
+                        <li>Simple mapping: array of line items (title + amount) and a total</li>
+                        <li>Only fetched when lifecycle state is <code>served</code> or <code>completed</code> (to avoid unnecessary API calls)</li>
+                    </ul>
+
+                    <h3>Data quirks</h3>
+
+                    <div class="callout callout-error">
+                        <div class="callout-label">Known TriStar API behaviors</div>
+                        <p>These are explicitly handled in the code &mdash; don't be surprised when you encounter them:</p>
+                    </div>
+
+                    <ul>
+                        <li><strong>Trailing whitespace:</strong> All string fields have trailing spaces. Every mapping trims.</li>
+                        <li><strong>Placeholder dates:</strong> <code>1901-01-01</code> and <code>0001-01-01</code> appear in unused date fields. These are filtered as invalid.</li>
+                        <li><strong>Work order not imported yet:</strong> <code>GET /WinServeWorkOrder/Get</code> returns a string like <code>"not imported in WinServe Plus"</code> instead of a work order ID. We detect this and retry next cycle.</li>
+                        <li><strong>Case sensitivity:</strong> Work order IDs must be compared case-insensitively and trimmed.</li>
+                        <li><strong>File number scoping:</strong> <code>ProcessPDF/Search</code> returns PDFs for ALL work orders under a file number. We filter to only the current child's work order.</li>
+                    </ul>
+                </section>
+
+                <!-- ═══ 7. Frontend ═══ -->
+                <section id="7-frontend">
+                    <h2><span class="section-num">07</span> Frontend: Displaying Lifecycle Data</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>The frontend fetches orders via <code>GET /api/orders</code>, each with nested child orders and lifecycle data. <code>ServeeCard</code> adapts its display based on lifecycle state. Proof PDFs are fetched on-demand from TriStar (not cached).</p>
+                    </div>
+
+                    <h3>Data flow: API &rarr; Store &rarr; Components</h3>
+                    <p>The frontend fetches orders via <code>GET /api/orders</code>, which returns <code>OrderResponse</code> objects. Each order includes <code>childOrders</code>, and each child order includes <code>lifecycleData</code>:</p>
+
+                    <details class="code-block">
+                        <summary>ChildOrder type definition <span class="badge">TypeScript</span></summary>
+                        <pre><code>// Simplified type from ordersStore.ts
+interface ChildOrder {
+  id: string;
+  status: string;               // lifecycle computed state
+  serveeName: string;
+  lifecycleData?: {
+    computedState: string;       // "received" | "assigned" | "attempted" | "served" | "completed"
+    lastFetchedUtc: string;
+    diligenceEntries: DiligenceEntry[];
+    proofOfService?: ProofOfServiceData;
+    invoice?: InvoiceData;
+    hasProofPdf: boolean;
+  };
+  serveeDetails?: ServeeDetails; // physical description from original submission
+}</code></pre>
+                    </details>
+
+                    <h3>Component hierarchy</h3>
+                    <pre><code>ProcessServiceOrders (page)
+  &boxdr;&HorizontalLine; OrderListPage
+        &boxdr;&HorizontalLine; ProcessServiceDetailPanel (slide-out drawer)
+              &boxvr;&HorizontalLine; Summary section (overall status, order number, dates)
+              &boxvr;&HorizontalLine; Documents section (uploaded Clio docs + TriStar PDFs)
+              &boxvr;&HorizontalLine; Servees section
+              &boxv;     &boxdr;&HorizontalLine; ServeeCard (one per child order)
+              &boxv;           &boxvr;&HorizontalLine; Status badge (lifecycle state)
+              &boxv;           &boxvr;&HorizontalLine; Service attempts (manual diligence entries)
+              &boxv;           &boxvr;&HorizontalLine; Servee details (physical description, address)
+              &boxv;           &boxvr;&HorizontalLine; Proof of service (server name, manner, date, served-at address)
+              &boxv;           &boxvr;&HorizontalLine; Invoice (line items + total)
+              &boxv;           &boxdr;&HorizontalLine; Download proof button (GET /api/orders/{id}/proof-pdf)
+              &boxvr;&HorizontalLine; Notes section
+              &boxdr;&HorizontalLine; TimelineSection (activities: submitted, status changes, docs, notes)</code></pre>
+
+                    <h3>Key UI behaviors</h3>
+                    <p><strong>ServeeCard</strong> adapts based on lifecycle state:</p>
+                    <ul>
+                        <li><code>received</code>/<code>assigned</code>: Shows submitted servee details only</li>
+                        <li><code>attempted</code>: Shows diligence entries with ordinal labels ("1st", "2nd", "3rd"), each with date, server's note, and attempt address</li>
+                        <li><code>served</code>: Shows proof of service details (server name, manner of service, date/time, served-at address, physical description from proof)</li>
+                        <li><code>completed</code>: Shows all of the above plus invoice breakdown and "Download proof" button (enabled only when <code>hasProofPdf</code> is true)</li>
+                    </ul>
+
+                    <p><strong>Timeline tab</strong> shows chronological activities: order submission, status changes (lifecycle transitions), new documents received, new notes received. A badge shows the count of new activities since the drawer was opened.</p>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Proof PDF download</div>
+                        <p>The "Download proof" button calls <code>GET /api/orders/{orderId}/proof-pdf</code>, which fetches the PDF from TriStar in real-time (not cached), decodes the base64 content, and returns it as <code>application/pdf</code>. This is a passthrough &mdash; we don't store the PDF, we fetch it on demand.</p>
+                    </div>
+                </section>
+
+                <!-- ═══ 8. New Order Type ═══ -->
+                <section id="8-new-order-type">
+                    <h2><span class="section-num">08</span> How to Add a New Order Type</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Three methods in the orchestrator + supporting models and frontend. If your new type needs lifecycle tracking (like process service), add a lifecycle service; otherwise the generic status flow handles it.</p>
+                    </div>
+
+                    <p>The unified order pipeline is designed for extension. Adding a new order type requires changes in exactly <strong>3 touch points</strong> in the orchestrator, plus supporting models and frontend.</p>
+
+                    <h3>Orchestrator changes (3 methods)</h3>
+
+                    <p><strong>1. <code>GetOrderTypeConfig</code></strong> &mdash; Add a new case to the switch:</p>
+                    <details class="code-block">
+                        <summary>Example: GetOrderTypeConfig <span class="badge">C#</span></summary>
+                        <pre><code>// OrderOrchestrator.cs:60
+"new_service_type" => new(
+    OrderConstants.ServiceTypes.NewServiceType,
+    JobType.NewServiceType,
+    "New service order received",
+    "New service order received. We're reviewing it now."
+),</code></pre>
+                    </details>
+
+                    <p><strong>2. <code>GetChildOrderCount</code></strong> &mdash; Define what constitutes a "child" for your type:</p>
+                    <details class="code-block">
+                        <summary>Example: GetChildOrderCount <span class="badge">C#</span></summary>
+                        <pre><code>// OrderOrchestrator.cs:177
+CreateNewServiceRequest ns => ns.Recipients?.Count ?? 0,</code></pre>
+                    </details>
+
+                    <p><strong>3. <code>BuildChildOrder</code></strong> &mdash; Map your request to a standard <code>Order</code>:</p>
+                    <details class="code-block">
+                        <summary>Example: BuildChildOrder <span class="badge">C#</span></summary>
+                        <pre><code>// OrderOrchestrator.cs:188
+CreateNewServiceRequest ns => ns.ToStandardOrderForNewService(user, index, leadDocument),</code></pre>
+                    </details>
+
+                    <h3>Additional requirements</h3>
+                    <table>
+                        <thead>
+                            <tr><th>Area</th><th>What to create</th><th>Example to follow</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>Request DTO</td><td><code>CreateNewServiceOrderRequest</code> (inherits <code>CreateOrderRequest</code>)</td><td><code>CreateProcessServiceOrderRequest</code></td></tr>
+                            <tr><td>Mapping extension</td><td><code>ToStandardOrderForNewService()</code></td><td><code>OrderRequestMappingExtensions.cs:153</code></td></tr>
+                            <tr><td>Validator</td><td><code>CreateNewServiceOrderRequestValidator</code></td><td><code>CreateOrderRequestValidator</code></td></tr>
+                            <tr><td>Constants</td><td><code>OrderConstants.ServiceTypes.NewServiceType</code></td><td><code>OrderConstants.ServiceTypes.ProcessServe</code></td></tr>
+                            <tr><td>Frontend form</td><td>New form page</td><td><code>ProcessServeForm.tsx</code></td></tr>
+                            <tr><td>Frontend detail panel</td><td>New detail panel or extend existing</td><td><code>ProcessServiceDetailPanel.tsx</code></td></tr>
+                        </tbody>
+                    </table>
+
+                    <h3>If your order type needs lifecycle tracking</h3>
+                    <p>If the new order type has its own lifecycle (like process service), you'll also need:</p>
+                    <ol>
+                        <li>A lifecycle service (similar to <code>ProcessServiceLifecycleService</code>)</li>
+                        <li>A <code>ComputeLifecycleState()</code> method with your state machine logic</li>
+                        <li>An <code>isNewServiceType</code> check in <code>ProcessEnvelopeChildOrdersAsync</code> to call your lifecycle service</li>
+                        <li>Frontend components to display the lifecycle data</li>
+                    </ol>
+
+                    <div class="callout callout-success">
+                        <div class="callout-label">Shortcut</div>
+                        <p>If the new order type uses the generic status flow (like mail service), no lifecycle service is needed &mdash; the existing <code>UpdateOrderFromStatusAsync</code> handles it.</p>
+                    </div>
+                </section>
+
+                <!-- ═══ 9. Appendix ═══ -->
+                <section id="9-appendix">
+                    <h2><span class="section-num">09</span> Appendix: Complete Endpoint Reference</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Every endpoint in the system &mdash; both NWL API (what the frontend calls) and TriStar API (what our backend calls) &mdash; with request/response examples and data quirk annotations.</p>
+                    </div>
+
+                    <h3>9.1 NWL API Endpoints (Our Backend)</h3>
+                    <p>These are the endpoints the frontend calls. All require Clio authentication (<code>[RequireClioAuth]</code>).</p>
+
+                    <!-- POST /api/orders -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-post">POST</span> <code>/api/orders</code> &mdash; Create Order (Unified)</h4>
+                        <p>Submits a new order. The <code>orderType</code> field determines which type is created. This is the primary endpoint &mdash; all order types go through here.</p>
+                        <details class="code-block">
+                            <summary>Request payload <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "orderType": "process_serve",
+  "caseNumber": "BC-2026-12345",
+  "theirFileNumber": "NWL-2026-0042",
+  "plaintiff": "Smith Corp",
+  "defendant": "Jane Doe",
+  "serviceType": "Personal",
+  "serviceLevel": "Standard",
+  "numberOfAttempts": 3,
+  "documentsAlreadyIssued": true,
+  "documentIds": ["clio-doc-id-1", "clio-doc-id-2"],
+  "servees": [
+    {
+      "recipientName": "Jane Doe",
+      "recipientType": "individual",
+      "street": "123 Main St",
+      "suite": "Apt 4B",
+      "city": "Los Angeles",
+      "state": "CA",
+      "zip": "90001",
+      "phone": "555-0123",
+      "gender": "Female",
+      "age": "35",
+      "height": "5'6\"",
+      "weight": "130",
+      "skinColor": "Light",
+      "hairColor": "Brown",
+      "eyeColor": "Blue"
+    }
+  ],
+  "customActionId": "clio-action-123",
+  "subjectUrl": "https://app.clio.com/matters/456",
+  "nonce": "abc123",
+  "clioMatterId": "456"
+}</code></pre>
+                        </details>
+                        <details class="code-block">
+                            <summary>Response &mdash; 201 Created <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "success": true,
+  "data": "e5f6a7b8-1234-5678-9abc-def012345678",
+  "message": "Order created successfully"
+}</code></pre>
+                        </details>
+                        <p>The <code>data</code> field is the envelope ID (GUID). Use it to find the order in <code>GET /api/orders</code>.</p>
+                    </div>
+
+                    <!-- GET /api/orders -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/api/orders</code> &mdash; List User Orders (Paginated)</h4>
+                        <p>Returns all orders for the authenticated user, enriched with documents, notes, activities, and child orders with lifecycle data.</p>
+                        <p><strong>Request:</strong> <code>GET /api/orders?page=1&amp;pageSize=10</code></p>
+                        <details class="code-block">
+                            <summary>Response &mdash; 200 OK (full example) <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "e5f6a7b8-1234-5678-9abc-def012345678",
+        "status": "attempted",
+        "externalJobId": null,
+        "createdAt": "2026-03-15T14:30:00Z",
+        "updatedAt": "2026-03-17T09:15:00Z",
+        "expectedDeliveryDate": null,
+        "caseInfo": {
+          "caseNumber": "BC-2026-12345",
+          "fileNumber": "NWL-2026-0042",
+          "plaintiff": "Smith Corp",
+          "defendant": "Jane Doe",
+          "description": "Process Service to Jane Doe"
+        },
+        "courtInfo": {
+          "name": "Los Angeles Superior Court",
+          "code": "LASC",
+          "hearingDate": null,
+          "hearingTime": null,
+          "hearingDepartment": null
+        },
+        "serviceInfo": {
+          "servee": "Jane Doe",
+          "partyType": "individual",
+          "serviceType": "Personal",
+          "specialInstructions": "PROCESS SERVICE;\nService: Personal;\nLevel: Standard;\nAttempts: 3;\nDescription: Female, Age: 35, Height: 5'6\", Weight: 130, Skin: Light, Hair: Brown, Eyes: Blue;\nGate code is 1234. Dog in yard."
+        },
+        "addresses": [
+          {
+            "street": "123 Main St",
+            "suite": "Apt 4B",
+            "city": "Los Angeles",
+            "state": "CA",
+            "zip": "90001"
+          }
+        ],
+        "documents": [
+          {
+            "id": "d1e2f3a4-5678-9abc-def0-123456789abc",
+            "name": "Summons.pdf",
+            "source": "Clio",
+            "type": "",
+            "pageCount": 3
+          },
+          {
+            "id": "a9b8c7d6-5432-1fed-cba9-876543210fed",
+            "name": "LA758308_1.pdf",
+            "source": "TriStar",
+            "type": "",
+            "pageCount": 2
+          }
+        ],
+        "notes": [
+          {
+            "id": "n1234567-89ab-cdef-0123-456789abcdef",
+            "source": "TriStar",
+            "author": "JSMITH",
+            "content": "Attempted service at 2:30 PM. No one home. Left door tag.",
+            "timestamp": "2026-03-16T14:30:00Z"
+          }
+        ],
+        "activities": [
+          {
+            "id": "act-001",
+            "type": "order_submitted",
+            "severity": "success",
+            "title": "Process service order received",
+            "message": "Process service order received. We're reviewing it now — we'll notify you shortly.",
+            "createdAt": "2026-03-15T14:30:00Z"
+          },
+          {
+            "id": "act-002",
+            "type": "order_lifecycle_changed",
+            "severity": "info",
+            "title": "Service to Jane Doe",
+            "message": "Service was assigned to server for delivery.",
+            "createdAt": "2026-03-16T08:00:00Z"
+          },
+          {
+            "id": "act-003",
+            "type": "order_lifecycle_changed",
+            "severity": "info",
+            "title": "Service to Jane Doe",
+            "message": "Unsuccessful attempt to serve.",
+            "createdAt": "2026-03-16T14:35:00Z"
+          }
+        ],
+        "envelopeId": "e5f6a7b8-1234-5678-9abc-def012345678",
+        "totalRecipients": 1,
+        "completedCount": 0,
+        "failedCount": 0,
+        "inProgressCount": 1,
+        "pendingCount": 0,
+        "childOrders": [
+          {
+            "id": "c1d2e3f4-5678-9abc-def0-123456789abc",
+            "status": "attempted",
+            "serveeName": "Jane Doe",
+            "externalJobId": "12345|LA758308",
+            "lifecycleData": {
+              "computedState": "attempted",
+              "lastFetchedUtc": "2026-03-17T09:15:00Z",
+              "diligenceEntries": [
+                {
+                  "date": "03/16/2026",
+                  "time": "2:30 PM",
+                  "report": "Attempted service at 2:30 PM. No one home. Left door tag.",
+                  "isAutoGenerated": false,
+                  "street": "123 Main St",
+                  "apartment": "Apt 4B",
+                  "city": "Los Angeles",
+                  "state": "CA",
+                  "zip": "90001"
+                }
+              ],
+              "proofOfService": null,
+              "invoice": null,
+              "hasProofPdf": false
+            },
+            "serveeDetails": {
+              "phone": "555-0123",
+              "email": "jane@example.com",
+              "gender": "Female",
+              "age": "35",
+              "height": "5'6\"",
+              "weight": "130",
+              "skinColor": "Light",
+              "hairColor": "Brown",
+              "eyeColor": "Blue",
+              "distinguishingMarks": "Tattoo on left arm",
+              "street": "123 Main St",
+              "suite": "Apt 4B",
+              "city": "Los Angeles",
+              "state": "CA",
+              "zip": "90001"
+            }
+          }
+        ],
+        "isEnvelope": true,
+        "destinationCourts": null,
+        "printPacketSettings": null,
+        "leadDocumentId": "clio-doc-id-1"
+      }
+    ],
+    "currentPage": 1,
+    "pageSize": 10,
+    "totalItems": 1
+  }
+}</code></pre>
+                        </details>
+
+                        <p><strong>Lifecycle data for a completed/served order</strong> would additionally include:</p>
+                        <details class="code-block">
+                            <summary>Served lifecycle data example <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "lifecycleData": {
+    "computedState": "served",
+    "lastFetchedUtc": "2026-03-18T11:00:00Z",
+    "diligenceEntries": [
+      {
+        "date": "03/16/2026",
+        "time": "2:30 PM",
+        "report": "Attempted service at 2:30 PM. No one home. Left door tag.",
+        "isAutoGenerated": false,
+        "street": "123 Main St",
+        "apartment": "Apt 4B",
+        "city": "Los Angeles",
+        "state": "CA",
+        "zip": "90001"
+      },
+      {
+        "date": "03/17/2026",
+        "time": "6:15 PM",
+        "report": "Servee: Jane Doe, PERSONAL SERVICE @123 Main St on 03/17/2026 at 6:15 PM",
+        "isAutoGenerated": true,
+        "street": "123 Main St",
+        "apartment": "Apt 4B",
+        "city": "Los Angeles",
+        "state": "CA",
+        "zip": "90001"
+      }
+    ],
+    "proofOfService": {
+      "serverName": "John Smith",
+      "mannerOfService": "Personal Service",
+      "serveDate": "2026-03-17T00:00:00Z",
+      "serveTime": "6:15 PM",
+      "age": "35",
+      "height": "5'6\"",
+      "weight": "130 lbs",
+      "skin": "Light",
+      "hair": "Brown",
+      "eyes": "Blue",
+      "marks": "Tattoo on left arm",
+      "servedStreet": "123 Main St",
+      "servedApartment": "Apt 4B",
+      "servedCity": "Los Angeles",
+      "servedState": "CA",
+      "servedZip": "90001",
+      "latitude": "34.052235",
+      "longitude": "-118.243683",
+      "leftWith": null,
+      "relationship": null
+    },
+    "invoice": {
+      "details": [
+        { "title": "Process Service Fee", "amount": 85.00 },
+        { "title": "Mileage", "amount": 23.80 },
+        { "title": "Skip Trace", "amount": 95.00 }
+      ],
+      "invoiceTotal": 203.80
+    },
+    "hasProofPdf": true
+  }
+}</code></pre>
+                        </details>
+                    </div>
+
+                    <!-- GET /api/orders/{orderId}/proof-pdf -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/api/orders/{orderId}/proof-pdf</code> &mdash; Download Proof of Service PDF</h4>
+                        <p>Returns the proof of service PDF for a specific child order. The PDF is fetched from TriStar in real-time (not cached).</p>
+                        <p><strong>Request:</strong> <code>GET /api/orders/c1d2e3f4-5678-9abc-def0-123456789abc/proof-pdf</code></p>
+                        <p><strong>Response (success):</strong> <code>200 OK</code> with <code>Content-Type: application/pdf</code> &mdash; binary PDF file download. The <code>Content-Disposition</code> header contains the filename (e.g., <code>LA758308_1.pdf</code>).</p>
+                        <details class="code-block">
+                            <summary>Error responses <span class="badge">JSON</span></summary>
+                            <pre><code>// 404 Not Found
+{
+  "success": false,
+  "message": "Proof of service PDF not available"
+}
+
+// 502 Bad Gateway (invalid data from vendor)
+{
+  "success": false,
+  "message": "Received invalid PDF data from vendor"
+}</code></pre>
+                        </details>
+                    </div>
+
+                    <!-- GET /api/orders/{orderId}/documents -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/api/orders/{orderId}/documents</code> &mdash; List Order Documents</h4>
+                        <p>Returns document references attached to a specific order.</p>
+                        <details class="code-block">
+                            <summary>Response &mdash; 200 OK <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "success": true,
+  "data": [
+    {
+      "id": "d1e2f3a4-5678-9abc-def0-123456789abc",
+      "name": "Summons.pdf",
+      "source": "Clio",
+      "type": "",
+      "pageCount": 3
+    },
+    {
+      "id": "a9b8c7d6-5432-1fed-cba9-876543210fed",
+      "name": "LA758308_1.pdf",
+      "source": "TriStar",
+      "type": "",
+      "pageCount": 2
+    }
+  ]
+}</code></pre>
+                        </details>
+                    </div>
+
+                    <!-- GET /api/orders/process-serve-data -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/api/orders/process-serve-data</code> &mdash; Get Form Pre-fill Data (Clio Custom Action)</h4>
+                        <p>Called when the user opens the process service form from Clio. Returns matter data to pre-fill the form.</p>
+                        <p><strong>Request:</strong> <code>GET /api/orders/process-serve-data?custom_action_id=abc&amp;user_id=clio-user-123&amp;subject_url=https://app.clio.com/matters/456&amp;custom_action_nonce=xyz</code></p>
+                        <details class="code-block">
+                            <summary>Response &mdash; 200 OK <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "success": true,
+  "data": {
+    "matter": {
+      "id": 456,
+      "displayNumber": "BC-2026-12345",
+      "description": "Smith Corp v. Jane Doe",
+      "clientName": "Smith Corp"
+    },
+    "documents": [
+      {
+        "id": "clio-doc-id-1",
+        "name": "Summons.pdf",
+        "pageCount": 3,
+        "contentType": "application/pdf"
+      }
+    ],
+    "syncSettings": {
+      "autoSyncEnabled": true,
+      "targetFolderName": "Nationwide Legal"
+    }
+  }
+}</code></pre>
+                        </details>
+                    </div>
+
+                    <!-- GET /api/orders/process-serve-data/matter/{matterId} -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/api/orders/process-serve-data/matter/{matterId}</code> &mdash; Get Form Pre-fill Data (By Matter ID)</h4>
+                        <p>Same as above but accessed by matter ID directly instead of Clio custom action parameters.</p>
+                        <p><strong>Request:</strong> <code>GET /api/orders/process-serve-data/matter/456</code></p>
+                        <p><strong>Response:</strong> Same structure as <code>GET /api/orders/process-serve-data</code>.</p>
+                    </div>
+
+                    <h3>9.2 TriStar API Endpoints (Vendor &mdash; Called by Our Backend)</h3>
+                    <p>These are the endpoints our backend calls. All require a session token obtained via <code>POST /Session/Create</code>. The session token is used to compute an HMAC-SHA256 signature sent in the <code>Authorization: TRISTAR</code> header.</p>
+
+                    <!-- POST /Session/Create -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-post">POST</span> <code>/Session/Create</code> &mdash; Authenticate</h4>
+                        <p>Creates a session for API access. Session tokens are cached per user.</p>
+                        <details class="code-block">
+                            <summary>Request &amp; Response <span class="badge">JSON</span></summary>
+                            <pre><code>// Request
+{
+  "clientCode": "NLS1",
+  "userId": "user@lawfirm.com",
+  "password": "encrypted-password-here"
+}
+
+// Response
+{
+  "value": {
+    "sessionGuid": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
+  },
+  "statusCode": 200
+}</code></pre>
+                        </details>
+                    </div>
+
+                    <!-- POST /ProcessOrder/Create -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-post">POST</span> <code>/ProcessOrder/Create</code> &mdash; Submit Order</h4>
+                        <p>Submits a new order to TriStar. Returns the TriStar job number.</p>
+                        <details class="code-block">
+                            <summary>Request payload <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "theirFileNumber": "NWL-2026-0042",
+  "plaintiff": "Smith Corp",
+  "defendant": "Jane Doe",
+  "courtCode": "LASC",
+  "hearingDate": "",
+  "caseNumber": "BC-2026-12345",
+  "claimNumber": "",
+  "servee": "Jane Doe",
+  "specialInstructions": "PROCESS SERVICE;\nService: Personal;\nLevel: Standard;\nAttempts: 3;\nDescription: Female, Age: 35, Height: 5'6\", Weight: 130;\nGate code is 1234. Dog in yard.",
+  "documentsDescription": "Summons, Complaint",
+  "jobTypeCode": 1,
+  "addresses": [
+    {
+      "businessName": "",
+      "street": "123 Main St",
+      "suite": "Apt 4B",
+      "city": "Los Angeles",
+      "state": "CA",
+      "zip": "90001",
+      "phone": "555-0123",
+      "instructions": ""
+    }
+  ],
+  "documents": [
+    {
+      "name": "Summons.pdf",
+      "base64": "JVBERi0xLjQK... (base64-encoded PDF content)"
+    }
+  ]
+}</code></pre>
+                        </details>
+                        <details class="code-block">
+                            <summary>Response <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "value": 12345,
+  "statusCode": 200
+}</code></pre>
+                        </details>
+                        <p>The <code>value</code> is the TriStar job number (integer). This becomes the first part of our <code>ExternalJobId</code>.</p>
+                    </div>
+
+                    <!-- GET /WinServeWorkOrder/Get/{jobNumber} -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/WinServeWorkOrder/Get/{jobNumber}</code> &mdash; Get Work Order ID</h4>
+                        <p>Resolves a TriStar job number to a WinServe+ work order ID. Called repeatedly during polling until the order is imported into WinServe+.</p>
+                        <p><strong>Request:</strong> <code>GET /WinServeWorkOrder/Get/12345</code></p>
+                        <details class="code-block">
+                            <summary>Responses <span class="badge">Text / JSON</span></summary>
+                            <pre><code>// Success — plain string
+"LA758308"
+
+// Not imported yet
+"not imported in WinServe Plus"
+
+// Not found — 404 Not Found</code></pre>
+                        </details>
+                    </div>
+
+                    <!-- POST /ProcessStatus/Search -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-post">POST</span> <code>/ProcessStatus/Search</code> &mdash; Get Order Statuses</h4>
+                        <p>Returns statuses for all work orders under a file number. One API call covers the entire envelope.</p>
+                        <details class="code-block">
+                            <summary>Request &amp; Response <span class="badge">JSON</span></summary>
+                            <pre><code>// Request
+{
+  "theirFileNumber": "NWL-2026-0042"
+}
+
+// Response
+{
+  "value": [
+    {
+      "workOrder": "LA758308    ",
+      "dateReceived": "2026-03-15T00:00:00",
+      "contactName": "John Attorney    ",
+      "attorneyName": "John Attorney    ",
+      "courtName": "Los Angeles Superior Court    ",
+      "theirFileNumber": "NWL-2026-0042    ",
+      "servee": "Jane Doe    ",
+      "caseNumber": "BC-2026-12345    ",
+      "claimNumber": "    ",
+      "status": "In Progress    ",
+      "milestone": "Out With Server    "
+    }
+  ],
+  "statusCode": 200
+}</code></pre>
+                        </details>
+                        <blockquote><p><strong>Note:</strong> All string fields have trailing whitespace. Our code trims them during deserialization.</p></blockquote>
+                    </div>
+
+                    <!-- GET /Diligence/Get/{workOrder} -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/Diligence/Get/{workOrder}</code> &mdash; Get Service Attempts</h4>
+                        <p>Returns diligence (service attempt) entries for a work order.</p>
+                        <p><strong>Request:</strong> <code>GET /Diligence/Get/LA758308</code></p>
+                        <details class="code-block">
+                            <summary>Response <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "value": [
+    {
+      "lineItem": 1,
+      "diligenceDateForDisplay": "03/16/2026    ",
+      "diligenceTimeForDislay": "2:30 PM    ",
+      "report": "Attempted service at 2:30 PM. No one home. Left door tag.    ",
+      "street": "123 Main St    ",
+      "apartment": "Apt 4B    ",
+      "city": "Los Angeles    ",
+      "state": "CA    ",
+      "zip": "90001    "
+    },
+    {
+      "lineItem": 2,
+      "diligenceDateForDisplay": "03/17/2026    ",
+      "diligenceTimeForDislay": "6:15 PM    ",
+      "report": "Servee: Jane Doe, PERSONAL SERVICE @123 Main St on 03/17/2026 at 6:15 PM    ",
+      "isAutoGenerated": true,
+      "street": "123 Main St    ",
+      "apartment": "Apt 4B    ",
+      "city": "Los Angeles    ",
+      "state": "CA    ",
+      "zip": "90001    "
+    }
+  ],
+  "statusCode": 200
+}</code></pre>
+                        </details>
+                        <blockquote>
+                            <p><strong>Note:</strong> The <code>diligenceTimeForDislay</code> field name is a typo in TriStar's API (missing 'p' in 'Display'). Our model maps it correctly.</p>
+                            <p><strong>Note:</strong> Entry #2 is auto-generated (matches the regex pattern <code>"Servee: {name}, {MANNER} SERVICE @..."</code>). Our code detects this via <code>IsAutoGeneratedEntry()</code> and excludes it from the manual attempt count.</p>
+                        </blockquote>
+                    </div>
+
+                    <!-- GET /ProofOfService/Get/{workOrder} -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/ProofOfService/Get/{workOrder}</code> &mdash; Get Proof of Service</h4>
+                        <p>Returns proof of service data once a servee has been successfully served.</p>
+                        <p><strong>Request:</strong> <code>GET /ProofOfService/Get/LA758308</code></p>
+                        <details class="code-block">
+                            <summary>Response (served) <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "value": {
+    "serverName": "John Smith    ",
+    "mannerOfServiceCode": "A    ",
+    "serveDate": "2026-03-17T00:00:00",
+    "serveTime": "1901-01-01T18:15:00",
+    "age": "35    ",
+    "height": "5'6\"    ",
+    "weight": "130 lbs    ",
+    "skin": "Light    ",
+    "hair": "Brown    ",
+    "eyes": "Blue    ",
+    "marks": "Tattoo on left arm    ",
+    "servedStreet": "123 Main St    ",
+    "servedApartment": "Apt 4B    ",
+    "servedCity": "Los Angeles    ",
+    "servedState": "CA    ",
+    "servedZip": "90001    ",
+    "latitude": "34.052235    ",
+    "longitude": "-118.243683    ",
+    "leftWith": null,
+    "relationship": null
+  },
+  "statusCode": 200
+}</code></pre>
+                        </details>
+                        <blockquote>
+                            <p><strong>Data quirks:</strong><br>
+                            &bull; <code>mannerOfServiceCode</code>: Single letter. <code>A</code> = Personal Service, <code>B</code> = Substituted Service, <code>C</code> = Sub-Service, <code>D</code> = Posted and Mailed.<br>
+                            &bull; <code>serveTime</code>: Date portion is always <code>1901-01-01</code>. Only the time portion is extracted.<br>
+                            &bull; <code>serveDate</code> with <code>0001-01-01</code> means "not served yet" &mdash; treated as null.<br>
+                            &bull; <code>leftWith</code> / <code>relationship</code>: Populated only for substituted service (manner code <code>B</code>).</p>
+                        </blockquote>
+                        <details class="code-block">
+                            <summary>Response (not yet served) <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "value": {
+    "serverName": "    ",
+    "mannerOfServiceCode": "    ",
+    "serveDate": "0001-01-01T00:00:00",
+    "serveTime": "0001-01-01T00:00:00",
+    "age": null,
+    "height": null,
+    "weight": null,
+    "skin": null,
+    "hair": null,
+    "eyes": null,
+    "marks": null,
+    "servedStreet": null,
+    "servedApartment": null,
+    "servedCity": null,
+    "servedState": null,
+    "servedZip": null,
+    "latitude": null,
+    "longitude": null,
+    "leftWith": null,
+    "relationship": null
+  },
+  "statusCode": 200
+}</code></pre>
+                        </details>
+                    </div>
+
+                    <!-- GET /Invoice/Get/{workOrder} -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/Invoice/Get/{workOrder}</code> &mdash; Get Invoice</h4>
+                        <p>Returns invoice details. Only called when lifecycle state is <code>served</code> or <code>completed</code>.</p>
+                        <p><strong>Request:</strong> <code>GET /Invoice/Get/LA758308</code></p>
+                        <details class="code-block">
+                            <summary>Response <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "value": {
+    "workOrder": "LA758308",
+    "details": [
+      { "title": "Process Service Fee    ", "amount": 85.00 },
+      { "title": "Mileage    ", "amount": 23.80 },
+      { "title": "Skip Trace    ", "amount": 95.00 }
+    ],
+    "invoiceTotal": 203.80
+  },
+  "statusCode": 200
+}</code></pre>
+                        </details>
+                    </div>
+
+                    <!-- GET /Notes/GetAll/{workOrder} -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/Notes/GetAll/{workOrder}</code> &mdash; Get Notes</h4>
+                        <p>Returns notes added to the work order by TriStar staff or process servers.</p>
+                        <p><strong>Request:</strong> <code>GET /Notes/GetAll/LA758308</code></p>
+                        <details class="code-block">
+                            <summary>Response <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "value": [
+    {
+      "workOrder": "LA758308    ",
+      "noteDate": "2026-03-16T00:00:00",
+      "noteTime": "1901-01-01T14:30:00",
+      "report": "Attempted service at 2:30 PM. No one home. Left door tag.    ",
+      "user": "JSMITH    "
+    },
+    {
+      "workOrder": "LA758308    ",
+      "noteDate": "2026-03-17T00:00:00",
+      "noteTime": "1901-01-01T18:20:00",
+      "report": "Personal service completed. Served to Jane Doe at front door.    ",
+      "user": "JSMITH    "
+    }
+  ],
+  "statusCode": 200
+}</code></pre>
+                        </details>
+                        <blockquote><p><strong>Note:</strong> <code>noteTime</code> uses the same <code>1901-01-01</code> date placeholder as <code>serveTime</code>. Empty or whitespace-only <code>report</code> entries are filtered out.</p></blockquote>
+                    </div>
+
+                    <!-- POST /ProcessPDF/Search/{fileNumber} -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-post">POST</span> <code>/ProcessPDF/Search/{fileNumber}</code> &mdash; Search for PDFs</h4>
+                        <p>Finds available proof-of-service PDFs by file number. Returns references for all work orders under that file number &mdash; our code filters to the relevant work order.</p>
+                        <p><strong>Request:</strong> <code>POST /ProcessPDF/Search/NWL-2026-0042</code> (no body)</p>
+                        <details class="code-block">
+                            <summary>Response <span class="badge">JSON</span></summary>
+                            <pre><code>[
+  {
+    "workOrder": "LA758308    ",
+    "lineItem": 1,
+    "pdfName": "LA758308_1.pdf    ",
+    "base64": null
+  }
+]</code></pre>
+                        </details>
+                        <blockquote><p><strong>Note:</strong> This is a bare array (not wrapped in <code>{ "value": ... }</code>), unlike other TriStar endpoints. The <code>base64</code> field is null in search results &mdash; the actual content is fetched via <code>ProcessPDF/Get</code>.</p></blockquote>
+                    </div>
+
+                    <!-- GET /ProcessPDF/Get/{workOrder}/{lineItem} -->
+                    <div class="endpoint-section">
+                        <h4><span class="endpoint-method method-get">GET</span> <code>/ProcessPDF/Get/{workOrder}/{lineItem}</code> &mdash; Download PDF</h4>
+                        <p>Downloads the actual PDF content as base64.</p>
+                        <p><strong>Request:</strong> <code>GET /ProcessPDF/Get/LA758308/1</code></p>
+                        <details class="code-block">
+                            <summary>Response <span class="badge">JSON</span></summary>
+                            <pre><code>{
+  "value": {
+    "workOrder": "LA758308    ",
+    "lineItem": 1,
+    "pdfName": "LA758308_1.pdf    ",
+    "base64": "JVBERi0xLjQKMSAwIG9iago8PAovVHlwZSAvQ2F0YWxvZw... (full base64 PDF)"
+  },
+  "statusCode": 200
+}</code></pre>
+                        </details>
+                        <blockquote><p><strong>Note:</strong> If the PDF is not found, the <code>base64</code> field may contain the string <code>"not found"</code> instead of actual content. Our code checks for this.</p></blockquote>
+                    </div>
+
+                    <h3>9.3 Endpoint Availability Summary</h3>
+                    <table>
+                        <thead>
+                            <tr><th>#</th><th>Endpoint</th><th>Used in</th><th>Status</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td colspan="4" style="font-weight:600; background:#f5f3ef; color:var(--g-muted); font-size:0.78rem; text-transform:uppercase; letter-spacing:0.06em;">NWL API</td></tr>
+                            <tr><td>1</td><td><code>POST /api/orders</code></td><td>Submission flow</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>2</td><td><code>GET /api/orders</code></td><td>Order list / polling</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>3</td><td><code>GET /api/orders/{id}/proof-pdf</code></td><td>PDF download</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>4</td><td><code>GET /api/orders/{id}/documents</code></td><td>Document list</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>5</td><td><code>GET /api/orders/process-serve-data</code></td><td>Form pre-fill (Clio action)</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>6</td><td><code>GET /api/orders/process-serve-data/matter/{id}</code></td><td>Form pre-fill (direct)</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>7</td><td><code>POST /api/orders/mail-service</code></td><td>Legacy mail service</td><td><span class="status-pill status-attempted">Deprecated</span></td></tr>
+                            <tr><td colspan="4" style="font-weight:600; background:#f5f3ef; color:var(--g-muted); font-size:0.78rem; text-transform:uppercase; letter-spacing:0.06em;">TriStar API</td></tr>
+                            <tr><td>8</td><td><code>POST /Session/Create</code></td><td>Authentication</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>9</td><td><code>POST /ProcessOrder/Create</code></td><td>Order submission</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>10</td><td><code>GET /WinServeWorkOrder/Get/{job}</code></td><td>Work order resolution</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>11</td><td><code>POST /ProcessStatus/Search</code></td><td>Status polling</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>12</td><td><code>GET /Diligence/Get/{workOrder}</code></td><td>Lifecycle &mdash; attempts</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>13</td><td><code>GET /ProofOfService/Get/{workOrder}</code></td><td>Lifecycle &mdash; service proof</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>14</td><td><code>GET /Invoice/Get/{workOrder}</code></td><td>Lifecycle &mdash; billing</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>15</td><td><code>GET /Notes/GetAll/{workOrder}</code></td><td>Notes sync</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>16</td><td><code>POST /ProcessPDF/Search/{fileNumber}</code></td><td>PDF discovery</td><td><span class="status-pill status-served">Active</span></td></tr>
+                            <tr><td>17</td><td><code>GET /ProcessPDF/Get/{workOrder}/{lineItem}</code></td><td>PDF download</td><td><span class="status-pill status-served">Active</span></td></tr>
+                        </tbody>
+                    </table>
+                </section>
+
+            </div><!-- /guide-content -->
+        </div><!-- /guide-layout -->
+    </main>
+
+    <!-- Back to top button -->
+    <button class="back-to-top" id="backToTop" aria-label="Back to top" title="Back to top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+    </button>
+
+    <footer>
+        <p>&copy; 2026 Nationwide Learning Site</p>
+    </footer>
+
+    <script>
+        // ── Sticky sidebar active state ──
+        (function() {
+            var links = document.querySelectorAll('.guide-sidebar a');
+            var sections = [];
+            links.forEach(function(link) {
+                var id = link.getAttribute('href').replace('#', '');
+                var el = document.getElementById(id);
+                if (el) sections.push({ el: el, link: link });
+            });
+
+            function updateActive() {
+                var scrollTop = window.scrollY + 80;
+                var current = null;
+                for (var i = sections.length - 1; i >= 0; i--) {
+                    if (sections[i].el.offsetTop <= scrollTop) {
+                        current = sections[i];
+                        break;
+                    }
+                }
+                links.forEach(function(l) { l.classList.remove('active'); });
+                if (current) current.link.classList.add('active');
+            }
+
+            window.addEventListener('scroll', updateActive, { passive: true });
+            updateActive();
+        })();
+
+        // ── Back to top button ──
+        (function() {
+            var btn = document.getElementById('backToTop');
+            window.addEventListener('scroll', function() {
+                if (window.scrollY > 400) {
+                    btn.classList.add('visible');
+                } else {
+                    btn.classList.remove('visible');
+                }
+            }, { passive: true });
+            btn.addEventListener('click', function() {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        })();
+
+        // ── JSON syntax highlighting ──
+        document.addEventListener('DOMContentLoaded', function () {
+            document.querySelectorAll('pre code').forEach(function (block) {
+                var text = block.textContent.trim();
+                try {
+                    if (text.startsWith('{') || text.startsWith('[')) {
+                        var obj = JSON.parse(text);
+                        var json = JSON.stringify(obj, null, 2);
+                        block.innerHTML = syntaxHighlight(json);
+                    }
+                } catch (e) {
+                    block.innerHTML = syntaxHighlight(block.textContent);
+                }
+            });
+
+            function syntaxHighlight(json) {
+                if (typeof json !== 'string') {
+                    json = JSON.stringify(json, null, 2);
+                }
+                json = json.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+                return json.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"\s*:\s*)?(".*?"|\b(true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?)/g, function (match) {
+                    var cls = 'number';
+                    if (/^".*"\s*:\s*/.test(match)) {
+                        var key = match.replace(/\s*:\s*$/, '');
+                        return '<span class="key">' + key + '</span>:';
+                    }
+                    if (/^"/.test(match)) {
+                        cls = 'string';
+                    } else if (/true|false/.test(match)) {
+                        cls = 'boolean';
+                    } else if (/null/.test(match)) {
+                        cls = 'null';
+                    }
+                    return '<span class="' + cls + '">' + match + '</span>';
+                });
+            }
+        });
+
+        // ── Smooth scroll for TOC links ──
+        document.querySelectorAll('.guide-sidebar a').forEach(function(link) {
+            link.addEventListener('click', function(e) {
+                var target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    e.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
