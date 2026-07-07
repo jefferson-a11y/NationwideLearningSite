@@ -1,0 +1,1249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NWL-202: Document Extraction with LLMs - Nationwide Learning Site</title>
+    <link rel="stylesheet" href="style.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300..900;1,9..144,300..900&family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --g-sidebar: #141926;
+            --g-sidebar-text: #9aa5b8;
+            --g-sidebar-active: #b39df7;
+            --g-bg: #f7f8fa;
+            --g-surface: #ffffff;
+            --g-text: #1e2533;
+            --g-muted: #5f6b80;
+            --g-accent: #6d4ec9;
+            --g-accent-light: #f0ebfa;
+            --g-accent-dark: #432d83;
+            --g-orange: #c4841d;
+            --g-orange-light: #fef3e2;
+            --g-blue: #3b6fcd;
+            --g-blue-light: #eaf1fc;
+            --g-border: #dfe3ea;
+            --g-code-bg: #0f1219;
+            --g-section-num: #6d4ec9;
+        }
+
+        body.billing-page {
+            font-family: 'Outfit', sans-serif;
+            background: var(--g-bg);
+            color: var(--g-text);
+            margin: 0;
+            padding: 0;
+            line-height: 1.7;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        body.billing-page header {
+            background: linear-gradient(135deg, #141926 0%, #1e2a40 50%, #2a2545 100%);
+            color: #fff;
+            padding: 2.5rem 2rem 2rem;
+            text-align: left;
+            border-bottom: 3px solid var(--g-accent);
+        }
+
+        body.billing-page header .header-inner {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        body.billing-page header h1 {
+            font-family: 'Fraunces', serif;
+            font-size: 2rem;
+            font-weight: 700;
+            color: #fff;
+            border: none;
+            margin: 0 0 0.6rem;
+            padding: 0;
+            letter-spacing: -0.02em;
+            line-height: 1.25;
+        }
+
+        body.billing-page header .subtitle {
+            color: var(--g-sidebar-text);
+            font-size: 1rem;
+            font-weight: 300;
+            margin: 0 0 1rem;
+            max-width: 720px;
+            line-height: 1.6;
+        }
+
+        body.billing-page header .breadcrumb {
+            font-size: 0.85rem;
+            color: var(--g-sidebar-text);
+        }
+
+        body.billing-page header .breadcrumb a {
+            color: var(--g-sidebar-active);
+            text-decoration: none;
+            border-bottom: 1px solid transparent;
+            transition: border-color 0.2s;
+        }
+
+        body.billing-page header .breadcrumb a:hover {
+            border-bottom-color: var(--g-sidebar-active);
+        }
+
+        .header-tags {
+            display: flex;
+            gap: 0.5rem;
+            flex-wrap: wrap;
+            margin-top: 0.75rem;
+        }
+
+        .header-tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 500;
+            padding: 0.2em 0.65em;
+            border-radius: 99px;
+            background: rgba(179, 157, 247, 0.12);
+            color: var(--g-sidebar-active);
+            border: 1px solid rgba(179, 157, 247, 0.2);
+        }
+
+        .ticket-badge {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 0.2em 0.65em;
+            border-radius: 99px;
+            background: rgba(179, 157, 247, 0.18);
+            color: var(--g-sidebar-active);
+            border: 1px solid rgba(179, 157, 247, 0.3);
+            margin-bottom: 0.6rem;
+            display: inline-block;
+        }
+
+        .guide-layout {
+            display: grid;
+            grid-template-columns: 250px 1fr;
+            max-width: 1360px;
+            margin: 0 auto;
+            min-height: calc(100vh - 120px);
+        }
+
+        .guide-sidebar {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            overflow-y: auto;
+            background: var(--g-sidebar);
+            padding: 1.5rem 0;
+            border-right: 1px solid #232b3d;
+            scrollbar-width: thin;
+            scrollbar-color: #2e3650 transparent;
+        }
+
+        .guide-sidebar::-webkit-scrollbar { width: 4px; }
+        .guide-sidebar::-webkit-scrollbar-thumb { background: #2e3650; border-radius: 4px; }
+
+        .guide-sidebar .toc-label {
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: #5a6478;
+            padding: 0 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .guide-sidebar a {
+            display: block;
+            padding: 0.45rem 1.25rem;
+            color: var(--g-sidebar-text);
+            text-decoration: none;
+            font-size: 0.82rem;
+            font-weight: 400;
+            line-height: 1.4;
+            border-left: 3px solid transparent;
+            transition: all 0.15s ease;
+        }
+
+        .guide-sidebar a:hover {
+            color: #dce4f0;
+            background: rgba(255,255,255,0.03);
+            text-decoration: none;
+        }
+
+        .guide-sidebar a.active {
+            color: var(--g-sidebar-active);
+            border-left-color: var(--g-sidebar-active);
+            background: rgba(179, 157, 247, 0.08);
+            font-weight: 500;
+        }
+
+        .guide-sidebar a .toc-num {
+            color: #5a6478;
+            font-weight: 500;
+            margin-right: 0.4em;
+            font-size: 0.78rem;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .guide-content {
+            padding: 2.5rem 3rem 6rem;
+            max-width: 820px;
+            background: var(--g-surface);
+            box-shadow: none;
+        }
+
+        body.billing-page main {
+            background: none;
+            box-shadow: none;
+            padding: 0;
+            max-width: none;
+        }
+
+        .guide-content section {
+            margin-bottom: 3.5rem;
+            padding-bottom: 2rem;
+            border-bottom: 1px solid var(--g-border);
+        }
+
+        .guide-content section:last-child { border-bottom: none; }
+
+        body.billing-page .guide-content h2 {
+            font-family: 'Fraunces', serif;
+            font-size: 1.6rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 0;
+            padding-top: 1.5rem;
+            padding-bottom: 0.3rem;
+            border-bottom: none;
+            letter-spacing: -0.01em;
+        }
+
+        body.billing-page .guide-content h2 .section-num {
+            color: var(--g-section-num);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85em;
+            font-weight: 500;
+            margin-right: 0.3em;
+        }
+
+        body.billing-page .guide-content h3 {
+            font-family: 'Outfit', sans-serif;
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--g-text);
+            margin-top: 2rem;
+            margin-bottom: 0.75rem;
+            padding-bottom: 0.3rem;
+            border-bottom: 1px dashed var(--g-border);
+        }
+
+        body.billing-page .guide-content p {
+            font-size: 0.94rem;
+            line-height: 1.75;
+            color: #3a3f4d;
+        }
+
+        body.billing-page .guide-content ul,
+        body.billing-page .guide-content ol {
+            font-size: 0.92rem;
+            color: #3a3f4d;
+        }
+
+        body.billing-page .guide-content li {
+            margin-bottom: 0.45rem;
+            line-height: 1.65;
+        }
+
+        .tldr {
+            background: var(--g-accent-light);
+            border: 1px solid #d3c2f1;
+            border-radius: 8px;
+            padding: 1rem 1.25rem;
+            margin: 1rem 0 1.5rem;
+        }
+
+        .tldr-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--g-accent);
+            margin-bottom: 0.35rem;
+        }
+
+        .tldr p {
+            font-size: 0.9rem !important;
+            color: var(--g-accent-dark) !important;
+            margin: 0 !important;
+            line-height: 1.6 !important;
+        }
+
+        body.billing-page .callout {
+            border-radius: 8px;
+            padding: 0.9rem 1.15rem;
+            margin: 1.25rem 0;
+            font-size: 0.9rem;
+            border-left-width: 4px;
+            border-left-style: solid;
+        }
+
+        body.billing-page .callout p { margin: 0 !important; font-size: 0.9rem !important; }
+
+        body.billing-page .callout-info {
+            border-left-color: var(--g-blue);
+            background: var(--g-blue-light);
+        }
+        body.billing-page .callout-info p { color: #2a4068 !important; }
+
+        body.billing-page .callout-warning {
+            border-left-color: var(--g-orange);
+            background: var(--g-orange-light);
+        }
+        body.billing-page .callout-warning p { color: #6a4a10 !important; }
+
+        body.billing-page .callout-success {
+            border-left-color: var(--g-accent);
+            background: var(--g-accent-light);
+        }
+        body.billing-page .callout-success p { color: var(--g-accent-dark) !important; }
+
+        body.billing-page .callout-error {
+            border-left-color: #c0392b;
+            background: #fbe9ea;
+        }
+        body.billing-page .callout-error p { color: #7a1f1f !important; }
+
+        .callout-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            margin-bottom: 0.3rem;
+            opacity: 0.7;
+        }
+
+        body.billing-page pre {
+            background: var(--g-code-bg);
+            color: #c9d1d9;
+            border: 1px solid #21262d;
+            border-radius: 8px;
+            padding: 1.1rem 1.25rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.82rem;
+            line-height: 1.55;
+            overflow-x: auto;
+        }
+
+        body.billing-page code {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.84em;
+            background: #edf1f7;
+            color: #4a3a8a;
+            padding: 0.15em 0.4em;
+            border-radius: 4px;
+        }
+
+        body.billing-page pre code {
+            background: none;
+            color: inherit;
+            padding: 0;
+        }
+
+        body.billing-page table {
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            overflow: hidden;
+            border-collapse: separate;
+            border-spacing: 0;
+            font-size: 0.87rem;
+            width: 100%;
+        }
+
+        body.billing-page th {
+            background: #f2f4f8;
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--g-muted);
+            border-bottom: 2px solid var(--g-border);
+        }
+
+        body.billing-page th, body.billing-page td {
+            padding: 0.65rem 0.9rem;
+            border: none;
+            border-bottom: 1px solid #edf0f5;
+            vertical-align: top;
+        }
+
+        body.billing-page tr:last-child td { border-bottom: none; }
+        body.billing-page tr:hover td { background: #f8f9fb; }
+
+        /* ── Pipeline (data-flow) ── */
+        .pipeline {
+            margin: 1.5rem 0;
+            display: flex;
+            flex-direction: column;
+            gap: 0.4rem;
+        }
+
+        .pipe-step {
+            display: grid;
+            grid-template-columns: 36px 130px 1fr;
+            gap: 0.75rem;
+            align-items: center;
+            padding: 0.65rem 0.9rem;
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            font-size: 0.85rem;
+            transition: all 0.15s;
+        }
+
+        .pipe-step:hover {
+            border-color: var(--g-accent);
+            box-shadow: 0 2px 10px rgba(109, 78, 201, 0.07);
+        }
+
+        .pipe-num {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            background: var(--g-accent);
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .pipe-shape {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: var(--g-accent);
+            background: var(--g-accent-light);
+            padding: 0.2em 0.55em;
+            border-radius: 4px;
+            text-align: center;
+        }
+
+        .pipe-desc {
+            font-size: 0.85rem;
+            color: var(--g-text);
+            line-height: 1.55;
+        }
+
+        .pipe-desc code { font-size: 0.82em; }
+
+        /* ── Step-by-step cards ── */
+        .step-card {
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 10px;
+            padding: 1.1rem 1.4rem;
+            margin: 1rem 0;
+            border-left: 4px solid var(--g-accent);
+        }
+
+        .step-card-header {
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            margin-bottom: 0.5rem;
+            flex-wrap: wrap;
+        }
+
+        .step-num {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.72rem;
+            font-weight: 600;
+            color: var(--g-accent);
+            background: var(--g-accent-light);
+            padding: 0.15em 0.55em;
+            border-radius: 4px;
+        }
+
+        .step-title {
+            font-weight: 600;
+            font-size: 1rem;
+            color: var(--g-text);
+        }
+
+        .step-card p {
+            font-size: 0.9rem !important;
+            margin: 0.4rem 0 !important;
+        }
+
+        .step-meta {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            color: var(--g-muted);
+            margin: 0.25rem 0 0.6rem;
+        }
+
+        .step-meta strong { color: var(--g-text); }
+
+        /* ── Concept grid (mini-lessons) ── */
+        .concept-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.85rem;
+            margin: 1.25rem 0;
+        }
+
+        .concept-card {
+            background: #f8f9fb;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 0.95rem 1.1rem;
+            transition: border-color 0.2s;
+        }
+
+        .concept-card:hover {
+            border-color: var(--g-accent);
+        }
+
+        .concept-card-name {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 600;
+            color: var(--g-accent);
+            margin-bottom: 0.4rem;
+        }
+
+        .concept-card-desc {
+            font-size: 0.84rem;
+            color: var(--g-muted);
+            line-height: 1.6;
+        }
+
+        .concept-card-desc code { font-size: 0.82em; }
+
+        /* ── Decision / principle box ── */
+        .decision-box {
+            background: linear-gradient(135deg, #141926 0%, #2a2545 100%);
+            color: #dce4f0;
+            border-radius: 10px;
+            padding: 1.1rem 1.35rem;
+            margin: 1.25rem 0;
+            font-size: 0.9rem;
+            line-height: 1.65;
+            border-left: 4px solid var(--g-sidebar-active);
+        }
+
+        .decision-box strong {
+            color: var(--g-sidebar-active);
+        }
+
+        .decision-box code {
+            background: rgba(179, 157, 247, 0.18);
+            color: var(--g-sidebar-active);
+        }
+
+        /* ── Analogy box ── */
+        .analogy {
+            background: #fefaf2;
+            border: 1px dashed #e6c98a;
+            border-radius: 8px;
+            padding: 0.9rem 1.15rem;
+            margin: 1rem 0;
+            font-size: 0.9rem;
+            color: #6a4a10;
+            line-height: 1.65;
+        }
+
+        .analogy-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.68rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.08em;
+            color: var(--g-orange);
+            margin-bottom: 0.3rem;
+        }
+
+        /* ── Layer architecture diagram ── */
+        .layer-diagram {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            margin: 1.25rem 0;
+        }
+
+        .layer {
+            display: grid;
+            grid-template-columns: 140px 1fr;
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .layer-name {
+            background: var(--g-accent);
+            color: #fff;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 0.7rem 0.9rem;
+            display: flex;
+            align-items: center;
+        }
+
+        .layer-body {
+            padding: 0.7rem 1rem;
+            font-size: 0.86rem;
+            color: #3a3f4d;
+            line-height: 1.55;
+        }
+
+        .layer-body code { font-size: 0.82em; }
+
+        /* ── Failure scenarios ── */
+        .scenario {
+            background: #fff;
+            border: 1px solid var(--g-border);
+            border-radius: 8px;
+            padding: 0.9rem 1.15rem;
+            margin: 0.7rem 0;
+            border-left: 4px solid #c0392b;
+        }
+
+        .scenario.scenario-soft {
+            border-left-color: var(--g-orange);
+        }
+
+        .scenario.scenario-ok {
+            border-left-color: var(--g-accent);
+        }
+
+        .scenario-title {
+            font-weight: 600;
+            font-size: 0.92rem;
+            color: var(--g-text);
+            margin-bottom: 0.35rem;
+        }
+
+        .scenario p {
+            font-size: 0.86rem !important;
+            margin: 0.25rem 0 !important;
+            line-height: 1.6 !important;
+        }
+
+        /* ── Constraint table styling ── */
+        .constraint-row td:first-child {
+            font-weight: 600;
+            color: var(--g-text);
+            white-space: nowrap;
+            width: 28%;
+        }
+
+        body.billing-page blockquote {
+            border-left: 3px solid var(--g-accent);
+            background: var(--g-accent-light);
+            padding: 0.8rem 1rem;
+            border-radius: 0 6px 6px 0;
+            margin: 1rem 0;
+            font-style: normal;
+            color: var(--g-accent-dark);
+            font-size: 0.88rem;
+        }
+
+        body.billing-page blockquote p { color: var(--g-accent-dark) !important; font-size: 0.88rem !important; }
+
+        .back-to-top {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            width: 42px;
+            height: 42px;
+            border-radius: 50%;
+            background: var(--g-sidebar);
+            color: #fff;
+            border: none;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.3s ease;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 100;
+        }
+
+        .back-to-top.visible { opacity: 1; transform: translateY(0); }
+        .back-to-top:hover { background: var(--g-accent); }
+        .back-to-top svg { width: 18px; height: 18px; }
+
+        body.billing-page footer {
+            position: static;
+            background: var(--g-sidebar);
+            text-align: center;
+            padding: 1.5rem;
+            font-size: 0.82rem;
+            color: var(--g-sidebar-text);
+        }
+
+        @media (max-width: 900px) {
+            .guide-layout { grid-template-columns: 1fr; }
+            .guide-sidebar { display: none; }
+            .guide-content { padding: 1.5rem; }
+            body.billing-page header h1 { font-size: 1.5rem; }
+            .concept-grid { grid-template-columns: 1fr; }
+            .pipe-step { grid-template-columns: 28px 1fr; }
+            .pipe-shape { display: none; }
+            .layer { grid-template-columns: 1fr; }
+        }
+
+        .guide-content section[id] { scroll-margin-top: 1rem; }
+    </style>
+</head>
+<body class="billing-page">
+
+    <header>
+        <div class="header-inner">
+            <p class="breadcrumb"><a href="index.html">Home</a> / NWL-202</p>
+            <span class="ticket-badge">NWL-202</span>
+            <h1>Document Extraction with an LLM: User-Facing Auto-Fill for Court Filings</h1>
+            <p class="subtitle">When a paralegal uploads a court filing PDF, the backend rasterizes it, asks Azure OpenAI to read the pages, and pre-fills the form with what it finds &mdash; without ever overwriting what the user already typed.</p>
+            <div class="header-tags">
+                <span class="header-tag">Azure OpenAI</span>
+                <span class="header-tag">.NET 9</span>
+                <span class="header-tag">PDF Vision</span>
+                <span class="header-tag">React</span>
+                <span class="header-tag">Dispatch Pattern</span>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <div class="guide-layout">
+
+            <!-- ── Sidebar ── -->
+            <aside class="guide-sidebar">
+                <div class="toc-label">On This Page</div>
+                <a href="#1-big-picture"><span class="toc-num">01</span> The Big Picture</a>
+                <a href="#2-already-built"><span class="toc-num">02</span> Built vs. To Build</a>
+                <a href="#3-data-flow"><span class="toc-num">03</span> Data, As It Travels</a>
+                <a href="#4-happy-path"><span class="toc-num">04</span> The Happy Path</a>
+                <a href="#5-failures"><span class="toc-num">05</span> Failure Scenarios</a>
+                <a href="#6-constraints"><span class="toc-num">06</span> Constraints &amp; Why</a>
+                <a href="#7-mini-lessons"><span class="toc-num">07</span> Mini-Lessons</a>
+                <a href="#8-takeaways"><span class="toc-num">08</span> Key Takeaways</a>
+            </aside>
+
+            <!-- ── Content ── -->
+            <div class="guide-content">
+
+                <!-- ═══ 1. Big Picture ═══ -->
+                <section id="1-big-picture">
+                    <h2><span class="section-num">01</span> The Big Picture</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>The user uploads a PDF. The backend turns each page into an image, sends those images to Azure OpenAI with a court-filing-specific prompt, and returns a strongly-typed payload of fields it could read off the page. The frontend merges those values into the form &mdash; never overwriting anything the user already typed.</p>
+                    </div>
+
+                    <p>Imagine a smart receptionist sitting next to a paralegal. Every time the paralegal drops a stack of court documents on the desk, the receptionist quickly skims them and pencils in the obvious fields on the new-filing form: case number, court, parties, attorney name, bar number. The paralegal doesn't retype anything that's already on the page &mdash; they just glance at what was filled in, fix anything wrong, and add what's missing.</p>
+
+                    <p><strong>NWL-202 is exactly that receptionist, but in software.</strong> When the user uploads a PDF in the Court Filing form, the backend rasterizes it, sends the page images to Azure OpenAI with a prompt tailored to <em>court filings specifically</em>, and returns a typed, partially-filled <code>CourtFilingFormData</code> payload. The frontend then merges those values into the form <strong>without</strong> overwriting anything the user already typed.</p>
+
+                    <div class="analogy">
+                        <div class="analogy-label">Analogy</div>
+                        Auto-fill is a <em>suggestion in pencil</em>. The user's pen always wins. If the LLM gets a field wrong, the user crosses it out. If the LLM gets nothing, the user fills the form by hand exactly like they did before this feature existed.
+                    </div>
+
+                    <div class="decision-box">
+                        <strong>The contract:</strong> auto-fill is a <em>bonus, never a dependency</em>. Every failure mode &mdash; rate limit, timeout, content filter, all-null result &mdash; degrades silently to "fill manually." If the LLM goes down, the form still works.
+                    </div>
+                </section>
+
+                <!-- ═══ 2. Built vs To Build ═══ -->
+                <section id="2-already-built">
+                    <h2><span class="section-num">02</span> What Already Exists vs. What I'm Building</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Most of the LEGO bricks already exist from PR #436 (the admin LLM playground): the rasterizer, the Azure OpenAI gateway, the typed exceptions, the middleware that maps them to HTTP status codes. The new work is the <em>user-facing</em> connector piece: a typed endpoint, a dispatch registry, a Court-Filing-specific extractor, and a React hook that wires the upload UI into it.</p>
+                    </div>
+
+                    <h3>Already built &mdash; do not modify</h3>
+
+                    <div class="layer-diagram">
+                        <div class="layer">
+                            <div class="layer-name">Domain</div>
+                            <div class="layer-body"><code>DocumentExtractionLimits</code> (25 MB, 4000-char prompt, 50&ndash;200 DPI, 1&ndash;10 pages) &middot; <code>DocumentExtractionRequest</code> &middot; <code>DocumentExtractionResult</code> (with an <em>untyped</em> JSON dictionary) &middot; <code>LlmChatRequest</code> / <code>LlmChatResponse</code> &middot; the typed exceptions: <code>LlmContentFilteredException</code>, <code>LlmInvalidJsonException</code>, <code>LlmRateLimitedException</code>.</div>
+                        </div>
+                        <div class="layer">
+                            <div class="layer-name">Application</div>
+                            <div class="layer-body"><code>IDocumentExtractionService</code> + impl that rasterizes the PDF, calls the gateway, retries once on bad JSON, and returns a dictionary.</div>
+                        </div>
+                        <div class="layer">
+                            <div class="layer-name">Infrastructure</div>
+                            <div class="layer-body"><code>IPdfRasterizer</code> turns PDF bytes into a list of PNG byte arrays at the requested DPI, capped at <code>MaxPages</code>.</div>
+                        </div>
+                        <div class="layer">
+                            <div class="layer-name">External</div>
+                            <div class="layer-body"><code>IAzureOpenAIChatGateway</code> talks to Azure OpenAI, sends the text prompt + images, parses the response, and throws the typed <code>Llm*</code> exceptions when things go wrong.</div>
+                        </div>
+                        <div class="layer">
+                            <div class="layer-name">API</div>
+                            <div class="layer-body"><code>GlobalExceptionHandlingMiddleware</code> maps each <code>Llm*Exception</code> to a clean HTTP response: 422 for invalid JSON / content-filtered, 429 + <code>Retry-After</code> for rate limit, 504 for deadline exceeded.</div>
+                        </div>
+                        <div class="layer">
+                            <div class="layer-name">Reference UI</div>
+                            <div class="layer-body"><code>LlmPlayground.tsx</code> &mdash; the admin-only page that demonstrates the <code>AbortController</code> + <code>FormData</code> + multipart-upload pattern I'll mirror in my hook.</div>
+                        </div>
+                    </div>
+
+                    <h3>What I'm building (NWL-202)</h3>
+
+                    <table>
+                        <thead>
+                            <tr><th>Layer</th><th>What</th><th>Why</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr><td>API</td><td>User-facing endpoint <code>POST&nbsp;/api/orders/court-filing/extract</code></td><td>Clio-authenticated, CSRF-protected, rate-limited, behind a feature flag.</td></tr>
+                            <tr><td>Application</td><td><code>IOrderDocumentExtractor</code> + registry</td><td>One endpoint, many order types. Adding Process Serve later is one new class + one DI line.</td></tr>
+                            <tr><td>Application</td><td><code>CourtFilingDocumentExtractor</code></td><td>Owns the prompt and the typed mapping for Court Filing specifically.</td></tr>
+                            <tr><td>Domain</td><td><code>CourtFilingExtractionResult</code> DTO</td><td>The typed shape that crosses the seam. The rest of the system never touches a <code>JsonElement</code>.</td></tr>
+                            <tr><td>Frontend</td><td><code>useExtractDocument</code> hook</td><td>Encapsulates <code>AbortController</code>, <code>FormData</code>, multipart POST, and loading/error/result state.</td></tr>
+                            <tr><td>Frontend</td><td>Merge helper called from <code>CourtFilingForm</code></td><td>Field-by-field merge. Don't clobber what the user already typed.</td></tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- ═══ 3. Data Flow ═══ -->
+                <section id="3-data-flow">
+                    <h2><span class="section-num">03</span> The Data, As It Travels</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>The data changes shape <strong>five times</strong> between the user's mouse click and the rendered form &mdash; binary file, multipart upload, byte array, page images, untyped JSON, typed DTO, rendered UI. Each transformation is owned by a single layer. That separation is the whole reason this architecture exists.</p>
+                    </div>
+
+                    <p>The most useful mental model for this feature is to track the <em>shape</em> of the data as it moves between layers. Once you see it, every architectural decision falls into place.</p>
+
+                    <div class="pipeline">
+                        <div class="pipe-step">
+                            <div class="pipe-num">1</div>
+                            <div class="pipe-shape">File</div>
+                            <div class="pipe-desc">Browser <code>File</code> object &mdash; raw PDF bytes plus filename and MIME type.</div>
+                        </div>
+                        <div class="pipe-step">
+                            <div class="pipe-num">2</div>
+                            <div class="pipe-shape">FormData</div>
+                            <div class="pipe-desc"><code>multipart/form-data</code> POST &mdash; each part has its own name and content type. The server pulls the parts back apart.</div>
+                        </div>
+                        <div class="pipe-step">
+                            <div class="pipe-num">3</div>
+                            <div class="pipe-shape">byte[]</div>
+                            <div class="pipe-desc">Controller reads the <code>IFormFile</code> stream into memory (capped at 25 MB).</div>
+                        </div>
+                        <div class="pipe-step">
+                            <div class="pipe-num">4</div>
+                            <div class="pipe-shape">PNG[]</div>
+                            <div class="pipe-desc">Rasterizer renders each PDF page as a PNG at the chosen DPI, returns <code>IReadOnlyList&lt;byte[]&gt;</code>.</div>
+                        </div>
+                        <div class="pipe-step">
+                            <div class="pipe-num">5</div>
+                            <div class="pipe-shape">JSON</div>
+                            <div class="pipe-desc">Azure OpenAI reads the images and returns a JSON object &mdash; <em>untyped</em> from our point of view: <code>JsonElement</code>.</div>
+                        </div>
+                        <div class="pipe-step">
+                            <div class="pipe-num">6</div>
+                            <div class="pipe-shape">DTO</div>
+                            <div class="pipe-desc">The extractor maps the dictionary to <code>CourtFilingExtractionResult</code>. <strong>This is the seam &mdash; it is crossed exactly once.</strong></div>
+                        </div>
+                        <div class="pipe-step">
+                            <div class="pipe-num">7</div>
+                            <div class="pipe-shape">HTTP 200</div>
+                            <div class="pipe-desc">Controller wraps the DTO in <code>ApiResponse&lt;T&gt;</code> and returns 200 (even if every field is null).</div>
+                        </div>
+                        <div class="pipe-step">
+                            <div class="pipe-num">8</div>
+                            <div class="pipe-shape">React state</div>
+                            <div class="pipe-desc">The merge helper folds non-null fields into existing form state without overwriting anything the user already entered.</div>
+                        </div>
+                        <div class="pipe-step">
+                            <div class="pipe-num">9</div>
+                            <div class="pipe-shape">Pixels</div>
+                            <div class="pipe-desc">React re-renders. The user sees pre-filled inputs that they can correct or accept.</div>
+                        </div>
+                    </div>
+
+                    <div class="callout callout-info">
+                        <div class="callout-label">Why this matters</div>
+                        <p>The transformation at step 6 &mdash; from <code>JsonElement</code> to a typed DTO &mdash; is the single most important rule in this feature. The next section explains why.</p>
+                    </div>
+                </section>
+
+                <!-- ═══ 4. Happy Path ═══ -->
+                <section id="4-happy-path">
+                    <h2><span class="section-num">04</span> Step-by-Step: The Happy Path</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>11 steps from "user clicks Add documents" to "form fields appear pre-filled." Each step has one owner and one job. The most interesting steps are the dispatch registry (one endpoint, many order types) and the seam (untyped JSON in, typed DTO out, exactly once).</p>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">01</span><span class="step-title">User clicks "Add documents"</span></div>
+                        <div class="step-meta"><strong>Where:</strong> <code>DocumentsSection.tsx</code></div>
+                        <p>The file input <code>onChange</code> handler used to just append a fake <code>CourtFilingDocument</code> entry to local state with a guessed page count. Now it also kicks off the extraction by calling my new hook.</p>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">02</span><span class="step-title">The hook fires the upload</span></div>
+                        <div class="step-meta"><strong>Where:</strong> <code>useExtractDocument.ts</code> (new)</div>
+                        <p>Builds a <code>FormData</code> with the file plus <code>orderType=filing_service</code>, opens a fresh <code>AbortController</code>, and POSTs to <code>/api/orders/court-filing/extract</code> with a 50-second client timeout. The pattern is copy-pasted from <code>LlmPlayground.tsx</code> &mdash; same <code>AbortController</code> ref, same unmount cleanup, same <code>axios.isCancel</code> swallow.</p>
+                        <div class="callout callout-info">
+                            <div class="callout-label">Why <code>AbortController</code></div>
+                            <p>If the user picks a different file before the first extraction finishes, calling <code>abort()</code> kills the previous request. Without it, a slow result for File A could land <em>after</em> File B's results and overwrite them &mdash; a classic race condition.</p>
+                        </div>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">03</span><span class="step-title">Multipart upload arrives at the controller</span></div>
+                        <div class="step-meta"><strong>Where:</strong> new endpoint with <code>[RequireClioAuth]</code>, <code>[ValidateAntiforgery]</code>, <code>[EnableRateLimiting(Critical)]</code>, <code>[RequestSizeLimit]</code>, and a feature-flag gate</div>
+                        <p>The attributes are mirrored from <code>CourtFilingController.CreateCourtFilingOrder</code>. The feature flag returns <strong>404 Not Found</strong> when off (not 403) so that to outside callers the endpoint simply doesn't exist &mdash; no leakage of feature-flag state.</p>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">04</span><span class="step-title">Controller validates and reads the bytes</span></div>
+                        <div class="step-meta"><strong>Where:</strong> the new controller action + FluentValidation</div>
+                        <p>The validator runs first &mdash; size, content-type, <code>%PDF-</code> magic bytes, prompt length, DPI / page bounds. If anything fails, return 400 immediately. <em>Never call the LLM with garbage.</em> Then copy the <code>IFormFile</code> stream into a <code>byte[]</code> &mdash; safe because we've capped the size at 25 MB.</p>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">05</span><span class="step-title">Dispatch registry picks the right extractor</span></div>
+                        <div class="step-meta"><strong>Where:</strong> <code>OrderDocumentExtractorRegistry</code> (new)</div>
+                        <p>This is the new architectural piece. The controller doesn't know cardiology from orthopedics &mdash; it just asks the registry, "give me the extractor for <code>filing_service</code>", and gets back the right specialist.</p>
+                        <pre><code>public sealed class OrderDocumentExtractorRegistry(
+    IEnumerable&lt;IOrderDocumentExtractor&gt; extractors)
+    : IOrderDocumentExtractorRegistry
+{
+    private readonly Dictionary&lt;OrderType, IOrderDocumentExtractor&gt; _byType =
+        extractors.ToDictionary(e =&gt; e.OrderType);
+
+    public bool TryGet(OrderType type, out IOrderDocumentExtractor extractor)
+        =&gt; _byType.TryGetValue(type, out extractor!);
+}</code></pre>
+                        <div class="analogy">
+                            <div class="analogy-label">Analogy &mdash; hospital triage</div>
+                            A patient walks up. The receptionist doesn't know cardiology from orthopedics &mdash; they look at the form, see "broken arm," and direct them to the orthopedics window. Each window is a specialist; the triage desk is the registry. Adding a new specialty means opening a new window &mdash; no change to the receptionist.
+                        </div>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">06</span><span class="step-title">The typed extractor builds the prompt</span></div>
+                        <div class="step-meta"><strong>Where:</strong> <code>CourtFilingDocumentExtractor</code> (new)</div>
+                        <p>The extractor does three things:</p>
+                        <ol>
+                            <li>Builds the Court-Filing-specific prompt &mdash; lists every JSON key we expect, tells the model to return <code>null</code> for missing fields, asks for <em>one JSON object only, no prose</em>.</li>
+                            <li>Calls the existing <code>IDocumentExtractionService</code> with that prompt. We're reusing the LEGO brick.</li>
+                            <li>Maps the dictionary the service returns into <code>CourtFilingExtractionResult</code>.</li>
+                        </ol>
+                        <p>Step 3 is the seam &mdash; the boundary between "stuff the LLM produced" (untrusted, untyped) and "stuff the rest of our code touches" (trusted, typed). Cross it once, here.</p>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">07</span><span class="step-title">PDF gets turned into images</span></div>
+                        <div class="step-meta"><strong>Where:</strong> <code>PdfToImageRasterizer</code> (existing)</div>
+                        <p>Court filings are scanned PDFs as often as not. Even when there's a text layer, the <em>layout</em> &mdash; case caption, party list under headings, footer with attorney info &mdash; carries meaning that flattened text loses. Vision-capable models read the <em>page</em>, not just the words.</p>
+                        <div class="analogy">
+                            <div class="analogy-label">Analogy</div>
+                            Imagine asking a friend to read a document, but they only understand photos, not words. You take crisp photos of each page (rasterization), hand them over, and ask "what's the case number?" They read it off the photo.
+                        </div>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">08</span><span class="step-title">Azure OpenAI reads the images</span></div>
+                        <div class="step-meta"><strong>Where:</strong> <code>AzureOpenAIChatGateway</code> (existing)</div>
+                        <p>The gateway packs the system prompt, my user prompt, and each PNG as a <code>DataContent</code> part into a single chat message; calls <code>chatClient.GetResponseAsync()</code>; parses the response text as JSON. The deployment is configured for vision (the <code>ChatResponseFormat.Json</code> response-format hint forces valid JSON output).</p>
+                        <p>What it can throw, and how the middleware translates each one:</p>
+                        <table>
+                            <thead><tr><th>Exception</th><th>HTTP</th><th>What it means</th></tr></thead>
+                            <tbody>
+                                <tr><td><code>LlmRateLimitedException</code></td><td>429 + <code>Retry-After</code></td><td>Azure OpenAI quota hit.</td></tr>
+                                <tr><td><code>LlmContentFilteredException</code></td><td>422</td><td>Azure's content filter rejected the input or output.</td></tr>
+                                <tr><td><code>LlmInvalidJsonException</code></td><td>422</td><td>The model returned text that isn't a JSON object, even after one retry.</td></tr>
+                                <tr><td><code>OperationCanceledException</code> (deadline)</td><td>504</td><td>Server-side 45-second deadline expired.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">09</span><span class="step-title">Service maps the LLM JSON to a typed DTO</span></div>
+                        <div class="step-meta"><strong>Where:</strong> back in <code>CourtFilingDocumentExtractor.MapToTyped</code></div>
+                        <p>Defensive parsing, every field. Helpers check <code>ValueKind</code> before reading and return <code>null</code> on missing keys or wrong-typed values &mdash; never throw.</p>
+                        <pre><code>private static string? TryGetString(
+    IReadOnlyDictionary&lt;string, JsonElement&gt; json, string key)
+    =&gt; json.TryGetValue(key, out var v) &amp;&amp; v.ValueKind == JsonValueKind.String
+       ? v.GetString()
+       : null;</code></pre>
+                        <p>Two lessons hide in those tiny helpers:</p>
+                        <ul>
+                            <li><strong>Defensive parsing.</strong> The LLM might give you a number where you wanted a string, or <code>null</code>, or skip the key entirely. Always check <code>ValueKind</code>.</li>
+                            <li><strong>No exceptions for missing data.</strong> The whole feature degrades gracefully &mdash; the user just sees fewer fields pre-filled.</li>
+                        </ul>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">10</span><span class="step-title">Controller returns 200 with the typed payload</span></div>
+                        <p>Even if every field is <code>null</code>. <strong>All-null is a valid extraction</strong>, not a failure. 422 would force the frontend into an error path &mdash; wrong UX, wrong telemetry. The merge helper handles all-null naturally: zero fields get pre-filled, the user fills everything by hand. No regression vs. the world before this feature.</p>
+                    </div>
+
+                    <div class="step-card">
+                        <div class="step-card-header"><span class="step-num">11</span><span class="step-title">Frontend merges into form state</span></div>
+                        <div class="step-meta"><strong>Where:</strong> <code>mergeCourtFilingExtraction.ts</code> + <code>CourtFilingForm.tsx</code></div>
+                        <p>The merge is <em>not</em> <code>Object.assign</code> and <em>not</em> a spread. It's a careful, field-by-field decision: merge a field only if (a) the LLM returned a non-null value <em>and</em> (b) the user hasn't touched that field yet (or the field is at its default).</p>
+                        <pre><code>function mergeExtraction(
+  current: CourtFilingFormData,
+  extracted: CourtFilingExtractionResult,
+): CourtFilingFormData {
+  const next = { ...current };
+  if (extracted.caseNumber &amp;&amp; !current.caseNumber)
+    next.caseNumber = extracted.caseNumber;
+  if (extracted.courtCode &amp;&amp; current.courtCode === DEFAULT_COURT)
+    next.courtCode = extracted.courtCode;
+  // ...one decision per field...
+  return next;
+}</code></pre>
+                        <div class="analogy">
+                            <div class="analogy-label">Analogy &mdash; Google Forms autocomplete</div>
+                            You start typing your address. Google offers a suggestion. You ignore it and keep typing &mdash; Google doesn't erase what you typed. Same idea here. The receptionist's pencil marks are <em>suggestions</em>. The user's pen always wins.
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ 5. Failure Scenarios ═══ -->
+                <section id="5-failures">
+                    <h2><span class="section-num">05</span> The Failure Scenarios &mdash; And Why They Look That Way</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Every failure mode degrades silently to "fill manually." No toasts, no scary alerts. The user uploaded a valid PDF; auto-fill simply didn't happen. They proceed exactly as they did before this feature shipped.</p>
+                    </div>
+
+                    <div class="scenario scenario-ok">
+                        <div class="scenario-title">A. Network interrupted / user picks a different file</div>
+                        <p>Hook calls <code>controller.abort()</code> on the previous request. axios throws a <code>CanceledError</code>; the <code>catch</code> block swallows it via <code>axios.isCancel(err)</code>. User sees nothing. Form stays as-is. New file's extraction starts cleanly.</p>
+                    </div>
+
+                    <div class="scenario scenario-soft">
+                        <div class="scenario-title">B. Backend takes longer than 45 seconds</div>
+                        <p>Server hits its hard deadline → 504 Gateway Timeout. Frontend's 50-second client timeout (intentionally <em>longer</em> than the server's) means we always see the backend's clean error, never a raw network failure. <strong>Frontend behavior:</strong> log to Loki, no error toast. The user uploaded successfully; auto-fill simply didn't happen.</p>
+                    </div>
+
+                    <div class="scenario scenario-soft">
+                        <div class="scenario-title">C. LLM returns invalid JSON twice</div>
+                        <p>Service retries once internally. If retry also fails → throws <code>LlmInvalidJsonException</code>. Middleware → 422 with <code>title: "LLM returned invalid JSON"</code>. Frontend logs it, no toast.</p>
+                    </div>
+
+                    <div class="scenario scenario-soft">
+                        <div class="scenario-title">D. Azure OpenAI rate-limited</div>
+                        <p>Gateway throws <code>LlmRateLimitedException</code> with <code>RetryAfter</code>. Middleware → 429 with <code>Retry-After</code> header. Frontend logs it; optionally a soft "auto-fill unavailable" hint. Be quiet.</p>
+                    </div>
+
+                    <div class="scenario scenario-ok">
+                        <div class="scenario-title">E. All-null result (LLM read the doc but found nothing)</div>
+                        <p>Service returns a <code>CourtFilingExtractionResult</code> with every field <code>null</code>. Controller returns <strong>200</strong>. Merge function does nothing. User experience identical to before NWL-202: empty form, fill manually.</p>
+                    </div>
+
+                    <div class="callout callout-success">
+                        <div class="callout-label">The throughline</div>
+                        <p><strong>Failures degrade to the experience users had before the feature existed.</strong> If auto-fill goes down, the form still works exactly like PR #440 shipped it. That's how you make features safe to add.</p>
+                    </div>
+                </section>
+
+                <!-- ═══ 6. Constraints ═══ -->
+                <section id="6-constraints">
+                    <h2><span class="section-num">06</span> The Constraints &mdash; What They Are and Why</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Every constraint in the ticket exists to enforce one of three rules: don't waste resources, don't leak abstractions across the LLM seam, and don't make the user worse off than they were before.</p>
+                    </div>
+
+                    <table>
+                        <thead>
+                            <tr><th>Constraint</th><th>Why it exists</th></tr>
+                        </thead>
+                        <tbody>
+                            <tr class="constraint-row">
+                                <td>45-second server deadline</td>
+                                <td>Vision-model latency varies wildly with page count and DPI. Without a deadline, a stuck request would hold the user's tab hostage. The deadline guarantees the user sees <em>something</em> &mdash; success or "fill manually" &mdash; quickly.</td>
+                            </tr>
+                            <tr class="constraint-row">
+                                <td>Frontend timeout > server deadline</td>
+                                <td>If the client times out first, the user sees a confusing browser-level error. With the server timeout firing first, we always get a clean error response we control.</td>
+                            </tr>
+                            <tr class="constraint-row">
+                                <td>Feature flag returns 404</td>
+                                <td>To outside callers, the endpoint <em>doesn't exist</em> when off. Returning 403 would leak the fact that it's there but disabled. Off-by-default in production until we're confident.</td>
+                            </tr>
+                            <tr class="constraint-row">
+                                <td>Typed past the seam</td>
+                                <td><code>JsonElement</code> is essentially <code>any</code>. If it leaks past the extractor, every consumer has to write defensive parsing of its own and tests can't catch a wrong key. A typed DTO makes the LLM's output indistinguishable from data that came from anywhere else.</td>
+                            </tr>
+                            <tr class="constraint-row">
+                                <td>All-null = 200, not 422</td>
+                                <td>All-null is a successful extraction with no recognized fields, not a bad request. 422 would force the frontend into an error path &mdash; wrong UX, wrong telemetry.</td>
+                            </tr>
+                            <tr class="constraint-row">
+                                <td>Don't clobber user input</td>
+                                <td>The user's intent always wins over a guess. Violating this would make the feature <em>anti-helpful</em> the moment it gets a field wrong.</td>
+                            </tr>
+                            <tr class="constraint-row">
+                                <td>Same auth + CSRF + rate-limit as order submit</td>
+                                <td>This is a Clio-user-facing, state-touching endpoint &mdash; it spends LLM tokens, which costs money. Treat it like an order submit.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </section>
+
+                <!-- ═══ 7. Mini-Lessons ═══ -->
+                <section id="7-mini-lessons">
+                    <h2><span class="section-num">07</span> Mini-Lessons</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>Six small concepts that show up in this ticket and recur everywhere else: <code>AbortController</code>, multipart upload, DI lifetimes, the dispatch pattern, JSON-schema response shaping, and the seam.</p>
+                    </div>
+
+                    <div class="concept-grid">
+                        <div class="concept-card">
+                            <div class="concept-card-name">AbortController</div>
+                            <div class="concept-card-desc">A two-piece kill-switch: a <code>signal</code> handed to <code>fetch</code> / <code>axios</code>, and an <code>abort()</code> method you keep. Calling abort cancels the in-flight request. Use it for "user changed their mind" and on component unmount.</div>
+                        </div>
+                        <div class="concept-card">
+                            <div class="concept-card-name">FormData / multipart</div>
+                            <div class="concept-card-desc">JSON can't carry raw bytes efficiently. <code>multipart/form-data</code> is a physical envelope: each part is a slip of paper, the browser bundles them with boundaries so the server can pull them apart. axios sets the right Content-Type when you pass a <code>FormData</code> body.</div>
+                        </div>
+                        <div class="concept-card">
+                            <div class="concept-card-name">DI lifetimes</div>
+                            <div class="concept-card-desc"><strong>Singleton</strong> = one instance for the whole app. <strong>Scoped</strong> = one per HTTP request. <strong>Transient</strong> = brand new each resolution. The registry must match its dependents' lifetime &mdash; <code>Scoped</code>, since the extractors are scoped.</div>
+                        </div>
+                        <div class="concept-card">
+                            <div class="concept-card-name">Dispatch / registry pattern</div>
+                            <div class="concept-card-desc">A <code>Dictionary&lt;Key, IHandler&gt;</code> populated by DI at startup, looked up at runtime. Adding a new handler is one <code>services.AddScoped</code> line &mdash; no <code>if/else</code> ladder. The codebase already uses this for notification channels and order types.</div>
+                        </div>
+                        <div class="concept-card">
+                            <div class="concept-card-name">JSON-schema response shaping</div>
+                            <div class="concept-card-desc">Azure OpenAI's <code>ChatResponseFormat.Json</code> guarantees <em>some</em> JSON, not a <em>specific</em> shape. The prompt is the contract. The typed DTO + defensive mapping is the enforcement. If the LLM omits a key, the field stays null &mdash; never throw.</div>
+                        </div>
+                        <div class="concept-card">
+                            <div class="concept-card-name">The seam</div>
+                            <div class="concept-card-desc">The single boundary between untrusted/untyped data and trusted/typed data. Crossing it once means parsing happens once. Same rule applies to legacy DB columns, vendor APIs, webhook bodies. <em>Parse once, type forever.</em></div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- ═══ 8. Key Takeaways ═══ -->
+                <section id="8-takeaways">
+                    <h2><span class="section-num">08</span> Key Takeaways</h2>
+
+                    <div class="tldr">
+                        <div class="tldr-label">TL;DR</div>
+                        <p>The seam crosses once. All-null is success. The user's pen always wins. The dispatch registry is the only thing that makes this a feature, not a copy-paste. Failures degrade to the pre-feature experience.</p>
+                    </div>
+
+                    <h3>Specific to NWL-202</h3>
+                    <ul>
+                        <li><strong>The seam is one method.</strong> <code>MapToTyped</code> in <code>CourtFilingDocumentExtractor</code>. Cross it once. <code>JsonElement</code> never leaks past it.</li>
+                        <li><strong>All-null is success.</strong> Treat it as a no-op merge and a 200 response.</li>
+                        <li><strong>Never clobber user input.</strong> The merge decides field-by-field, with awareness of form defaults.</li>
+                        <li><strong>The dispatch registry is what makes this a feature.</strong> Without it, the next ticket (Process Serve auto-fill) forces a controller refactor. With it, it's one new class and one DI line.</li>
+                        <li><strong>Feature flag returns 404, not 403.</strong> Off-by-default in production until we're confident.</li>
+                    </ul>
+
+                    <h3>General lessons that carry to other tickets</h3>
+                    <ul>
+                        <li>When two places do the same thing for slightly different inputs, reach for a registry of small specialists, not a switch statement.</li>
+                        <li>"Typed past the seam" applies way beyond LLMs &mdash; same rule for legacy SQL Server columns, Clio API responses, and webhook bodies.</li>
+                        <li>Network calls in React need three things every time: <code>AbortController</code>, an unmount cleanup, and an error path that's never noisier than the user expects.</li>
+                        <li>Failures should degrade <em>to the experience users had before the feature existed</em>. That's how you make features safe to add.</li>
+                        <li>DI lifetimes are not a syntax detail &mdash; they're a contract about state. Match dependent lifetimes; if in doubt, <code>Scoped</code>.</li>
+                    </ul>
+
+                    <div class="decision-box">
+                        <strong>The one sentence:</strong> the LLM is a contractor we hire to do one job per call &mdash; we sandbox what we send (typed limits), we sandbox what we trust (typed seam), and we sandbox the user (auto-fill is always a suggestion, never a substitute).
+                    </div>
+                </section>
+
+            </div><!-- /guide-content -->
+        </div><!-- /guide-layout -->
+    </main>
+
+    <!-- Back to top -->
+    <button class="back-to-top" id="backToTop" aria-label="Back to top" title="Back to top">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+    </button>
+
+    <footer>
+        <p>&copy; 2026 Nationwide Learning Site</p>
+    </footer>
+
+    <script>
+        // ── Sidebar active state ──
+        (function() {
+            var links = document.querySelectorAll('.guide-sidebar a');
+            var sections = [];
+            links.forEach(function(link) {
+                var id = link.getAttribute('href').replace('#', '');
+                var el = document.getElementById(id);
+                if (el) sections.push({ el: el, link: link });
+            });
+
+            function updateActive() {
+                var scrollTop = window.scrollY + 80;
+                var current = null;
+                for (var i = sections.length - 1; i >= 0; i--) {
+                    if (sections[i].el.offsetTop <= scrollTop) {
+                        current = sections[i];
+                        break;
+                    }
+                }
+                links.forEach(function(l) { l.classList.remove('active'); });
+                if (current) current.link.classList.add('active');
+            }
+
+            window.addEventListener('scroll', updateActive, { passive: true });
+            updateActive();
+        })();
+
+        // ── Back to top ──
+        (function() {
+            var btn = document.getElementById('backToTop');
+            window.addEventListener('scroll', function() {
+                btn.classList.toggle('visible', window.scrollY > 400);
+            }, { passive: true });
+            btn.addEventListener('click', function() {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            });
+        })();
+
+        // ── Smooth scroll for TOC links ──
+        document.querySelectorAll('.guide-sidebar a').forEach(function(link) {
+            link.addEventListener('click', function(e) {
+                var target = document.querySelector(this.getAttribute('href'));
+                if (target) {
+                    e.preventDefault();
+                    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
+            });
+        });
+    </script>
+</body>
+</html>
